@@ -17,7 +17,7 @@
   function start(d, stil) {
     document.getElementById("zeile").textContent = "Orte " + d.orte.features.length + "  ·  Waben " + zahl(d.waben_offen) + " von " + zahl(d.waben_gesamt);
     document.getElementById("prozent").textContent = String(d.prozent).replace(".", ",") + " % aufgedeckt";
-    document.getElementById("stand").textContent = zahl(d.abos) + " Abos  ·  " + zahl(d.km) + " km Wege  ·  Stand " + datum(d.stand);
+    document.getElementById("stand").textContent = zahl(d.abos) + " Follower  ·  " + zahl(d.km) + " km Wege  ·  Stand " + datum(d.stand);
     document.getElementById("kapitel").textContent = "Kapitel 1 · " + d.kapitel;
     if (d.orte.features.some(function (f) { return f.properties.neu; })) document.getElementById("leg-neu").hidden = false;
 
