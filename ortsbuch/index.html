@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dein Ort als Buch – 200 Jahre auf der Karte | Unmapped</title>
+<meta name="description" content="Gestalte dein eigenes Ortsbuch: alte Karten ab 1801 und Luftbilder bis heute, für deinen Ort in NRW. Als druckfertige Datei. Jetzt vormerken.">
+<meta property="og:title" content="Dein Ort als Buch – 200 Jahre auf der Karte">
+<meta property="og:description" content="Alte Karten ab 1801 und Luftbilder bis heute, für deinen Ort. Gestaltet von dir, als druckfertige Datei.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getunmapped.de/ortsbuch/">
+<meta property="og:image" content="https://getunmapped.de/ortsbuch/img/vorher-nachher.jpg">
+<meta name="theme-color" content="#162427">
+<link rel="icon" href="../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<style>
+  .ob-hero { padding: 32px 0 56px; }
+  .ob-hero .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+  .ob-hero h1 { font-size: clamp(36px, 5vw, 56px); line-height: 1.05; margin: 0 0 20px; }
+  .ob-hero p { color: var(--muted); margin: 0 0 28px; }
+  .ob-hero img { border-radius: 6px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .ob-hero img, .ob-bild { height: auto; }
+  .ob-kicker { color: var(--gold); font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 12px; }
+  .ob-block { padding: 48px 0; border-top: 1px solid var(--night-2); }
+  .ob-block h2 { font-size: clamp(26px, 3.2vw, 36px); margin: 0 0 16px; }
+  .ob-block p { color: var(--muted); max-width: 40em; }
+  .ob-bild { margin: 28px 0 8px; border-radius: 6px; box-shadow: 0 16px 40px rgba(0,0,0,.3); }
+  .ob-unter { font-size: 14px; color: var(--muted); }
+  .ob-liste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; }
+  .ob-liste div { background: var(--night-2); border-radius: 8px; padding: 22px; }
+  .ob-liste b { display: block; color: var(--paper); margin-bottom: 6px; }
+  .ob-liste span { color: var(--muted); font-size: 16px; }
+  .ob-cta { text-align: center; padding: 64px 0 80px; }
+  .ob-cta p { color: var(--muted); max-width: 34em; margin: 0 auto 28px; }
+  .ob-cta .actions { justify-content: center; }
+  @media (max-width: 800px) {
+    .ob-hero .wrap { grid-template-columns: 1fr; }
+    .ob-liste { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="../"><img src="../img/unmapped_logo_on_dark.svg" alt="Unmapped – Startseite" width="80" height="56"></a><button type="button" class="menu-knopf" aria-expanded="false" aria-controls="hauptnav"><span></span>Menü</button><nav id="hauptnav" class="hauptnav" aria-label="Hauptnavigation"><a href="../heimat/">Heimat-Karte</a><a href="./" aria-current="page">Ortsbuch</a><a href="../#app">Die App</a><a href="../#videos">Videos</a><a href="../#warteliste">Warteliste</a></nav></div></header>
+
+<main>
+  <section class="ob-hero">
+    <div class="wrap">
+      <div>
+        <div class="ob-kicker">Bald verfügbar</div>
+        <h1>Dein Ort als Buch. 200 Jahre auf der Karte.</h1>
+        <p>Alte Landkarten ab 1801 und Luftbilder bis heute, immer im selben Ausschnitt: dein Dorf, deine Straße, dein Zuhause. Du gestaltest das Buch selbst und bekommst eine druckfertige Datei.</p>
+        <div class="actions">
+          <a class="btn" data-link="ortsbuch" hidden href="#">Vormerken</a>
+          <a class="btn" id="ob-mail" hidden href="mailto:getunmapped@gmx.de?subject=Ortsbuch%20vormerken&amp;body=Mein%20Ort%3A%20">Per E-Mail vormerken</a>
+          <a class="btn ghost" href="#beispiel">Beispiel ansehen</a>
+        </div>
+      </div>
+      <img src="img/titel.jpg" alt="Titelseite des Musterbuchs Elsdorf mit der Tranchot-Karte von um 1810" width="800" height="800">
+    </div>
+  </section>
+
+  <section class="ob-block" id="beispiel">
+    <div class="wrap">
+      <div class="ob-kicker">Musterbuch Elsdorf</div>
+      <h2>Jede Doppelseite eine Zeit.</h2>
+      <p>Links erzählt der Text, was die Karte zeigt. Rechts liegt die Karte über die ganze Seite. Sieben Blicke führen von der Tranchot-Karte um 1810 bis zum Luftbild von heute.</p>
+      <img class="ob-bild" src="img/um-1810.jpg" alt="Doppelseite: Text zu Elsdorf um 1810 und die Tranchot-Karte" width="1400" height="700" loading="lazy">
+      <p class="ob-unter">Musterbuch Elsdorf, Seite 4 und 5. Karte: Geobasis NRW, dl-de/zero-2-0.</p>
+    </div>
+  </section>
+
+  <section class="ob-block">
+    <div class="wrap">
+      <div class="ob-kicker">Vorher, nachher</div>
+      <h2>Wo der Wald war, liegt heute die Grube.</h2>
+      <p>Derselbe Ausschnitt südwestlich von Elsdorf: links um 1810 mit Heide und dem Bürgewald, rechts heute mit dem Tagebau Hambach. Jeder Ort hat so eine Geschichte. Das Buch macht sie sichtbar.</p>
+      <img class="ob-bild" src="img/vorher-nachher.jpg" alt="Doppelseite: Tranchot-Karte um 1810 links, Luftbild von heute mit Tagebau rechts" width="1400" height="700" loading="lazy">
+      <p class="ob-unter">Karte und Luftbild: Geobasis NRW, dl-de/zero-2-0.</p>
+    </div>
+  </section>
+
+  <section class="ob-block">
+    <div class="wrap">
+      <div class="ob-kicker">So wird es funktionieren</div>
+      <h2>Du gestaltest, wir bauen das Buch.</h2>
+      <div class="ob-liste">
+        <div><b>1. Ort wählen</b><span>Ort oder Adresse eingeben, den Ausschnitt auf der Karte festlegen.</span></div>
+        <div><b>2. Wünsche sagen</b><span>Zeiten, Stil, Widmung und was dir wichtig ist. Ein Gestaltungs-Assistent setzt es um, die Karten bleiben echt.</span></div>
+        <div><b>3. Datei drucken</b><span>Du bekommst ein druckfertiges PDF und lässt es drucken, wo du willst, zum Beispiel als Fotobuch.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ob-cta">
+    <div class="wrap">
+      <h2>Für welchen Ort soll es dein Buch geben?</h2>
+      <p>Wir starten mit Orten in Nordrhein-Westfalen. Merk dich vor, dann sagen wir dir Bescheid, sobald du dein Ortsbuch gestalten kannst.</p>
+      <div class="actions">
+        <a class="btn" data-link="ortsbuch" hidden href="#">Vormerken</a>
+        <a class="btn" id="ob-mail-2" hidden href="mailto:getunmapped@gmx.de?subject=Ortsbuch%20vormerken&amp;body=Mein%20Ort%3A%20">Per E-Mail vormerken</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Unmapped</span><nav><a href="../heimat/">Heimat-Karte</a><a href="https://www.youtube.com/@Getunmapped">YouTube</a><a href="https://www.instagram.com/getunmapped/">Instagram</a><a href="../impressum.html">Impressum</a><a href="../datenschutz.html">Datenschutz</a></nav></div></footer>
+
+<script src="../links.js"></script>
+<script src="../nav.js"></script>
+<script>
+  // Solange es kein eigenes Brevo-Formular für das Ortsbuch gibt, Vormerken per E-Mail.
+  if (!LINKS.ortsbuch) document.querySelectorAll("#ob-mail, #ob-mail-2").forEach((el) => (el.hidden = false));
+</script>
+</body>
+</html>
