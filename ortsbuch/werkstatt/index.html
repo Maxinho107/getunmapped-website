@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ortsbuch-Werkstatt Elsdorf</title>
+<meta name="claude:search" content="Klickbarer Prototyp einer Ortsbuch-Werkstatt: Man stöbert in einer Fundkiste mit alten Karten, Luftbildern, Fotos, Geschichten und Zahlen zu einem Ort, legt Funde ins Buch und sieht sofort die Seiten des eigenen Buchs. Papierton, Garamond-Schrift, Karten im Kartenlook. Ähnlich einem Fotobuch-Editor mit Assistent.">
+<meta name="robots" content="noindex">
+<!-- Adresse des KI-Servers (Cloudflare Worker). Leer = KI-Knopf bleibt aus. -->
+<meta name="werkstatt-server" content="">
+<link rel="icon" href="../../img/favicon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"EB Garamond";src:url("../../fonts/eb-garamond-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("../../fonts/eb-garamond-latin-500-normal.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("../../fonts/eb-garamond-latin-600-normal.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url("../../fonts/eb-garamond-latin-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap}
+@font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+@font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+</style>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3ece0,#1c1a16);--karte:light-dark(#fffdf8,#26231e);--ink:light-dark(#2b2a26,#eee7da);--hell:light-dark(#6f695d,#a59d8e);--linie:light-dark(#ddd2bf,#3b362e);--gold:#b8862f;--gold-tief:light-dark(#8c6420,#d9a64a);--dunkel:light-dark(#2b2a26,#0f0e0c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "EB Garamond",Georgia,serif;overflow-x:clip;padding-bottom:88px}
+button{font:500 14px "Public Sans",Arial,sans-serif;cursor:pointer;min-height:40px;border-radius:6px;padding:8px 14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg)}
+button.leise{background:none;color:var(--ink);border-color:var(--linie)}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.sans{font-family:"Public Sans",Arial,sans-serif}
+.kopf{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;max-width:1240px;margin:auto}
+.marke{font:600 15px "Public Sans",Arial,sans-serif;letter-spacing:.02em}
+.schritte{display:flex;gap:6px;font:13px "Public Sans",Arial,sans-serif}
+.schritte button{min-height:34px;padding:5px 11px;background:none;color:var(--hell);border-color:transparent}
+.schritte button.an{color:var(--ink);border-color:var(--ink)}
+.held{position:relative;height:min(46vh,420px);background:#cdb98f center/cover;display:flex;align-items:flex-end}
+.held::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 25%,rgba(28,24,18,.88) 80%)}
+.held div{position:relative;z-index:1;color:#fbf6ec;padding:22px 18px;max-width:1240px;width:100%;margin:auto}
+.held h1{font-size:clamp(40px,8vw,64px);line-height:1.02;margin:0;font-weight:500}
+.held p{margin:6px 0 0;font:15px "Public Sans",Arial,sans-serif;opacity:.92}
+.held small{position:absolute;right:8px;top:8px;z-index:1;color:#fff;background:rgba(28,24,18,.6);padding:3px 7px;border-radius:4px;font:11px "Public Sans",Arial,sans-serif}
+main{max-width:1240px;margin:auto;padding:0 18px}
+.ki{display:flex;gap:12px;margin:20px 0 8px;align-items:flex-start}
+.ki .punkt{flex:none;width:36px;height:36px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;font:600 13px "Public Sans",Arial,sans-serif}
+.ki .blase{background:var(--karte);border:1px solid var(--linie);border-radius:4px 14px 14px 14px;padding:12px 14px;max-width:720px}
+.ki .blase p{margin:0 0 10px;font-size:17px}
+.vorschlaege{display:flex;flex-wrap:wrap;gap:8px}
+.vorschlaege button{background:none;color:var(--gold-tief);border-color:var(--gold);min-height:36px;padding:6px 12px;font-size:13px}
+.scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:thin;position:sticky;top:0;background:var(--bg);z-index:5}
+.chip{flex:none;min-height:36px;padding:6px 12px;border-radius:20px;background:var(--karte);color:var(--ink);border:1px solid var(--linie);font-size:13px}
+.chip b{color:var(--hell);font-weight:500;margin-left:4px}
+.chip.an{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.an b{color:inherit}
+h2{font-weight:500;font-size:26px;margin:22px 0 10px;line-height:1.1}
+h2 span{font:13px "Public Sans",Arial,sans-serif;color:var(--hell);margin-left:6px}
+.wand{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:14px}
+.fund{background:var(--karte);border:1px solid var(--linie);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .15s}
+.fund.breit{grid-column:1/-1}
+.fund.gew{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.fund.spaet{opacity:.45}
+.fund img{width:100%;height:170px;object-fit:cover;display:block;background:#ccc}
+.fund img.wappen{object-fit:contain;background:var(--karte);padding:10px}
+.fund .in{padding:12px 14px 14px;display:flex;flex-direction:column;flex:1}
+.zeile{display:flex;justify-content:space-between;gap:8px;font:600 11px "Public Sans",Arial,sans-serif;color:var(--gold-tief)}
+.zeile i{font-style:normal;color:var(--hell);font-weight:500}
+.fund h3{font-weight:500;font-size:19px;line-height:1.2;margin:5px 0 4px}
+.fund p{margin:0 0 8px;font-size:15.5px;line-height:1.4;flex:1}
+.fund p.zu{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.mehr{background:none;border:0;color:var(--gold-tief);padding:0;min-height:28px;font-size:13px;align-self:flex-start}
+.quelle{font:11.5px "Public Sans",Arial,sans-serif;color:var(--hell);margin:4px 0 10px}
+.knoepfe{display:flex;gap:8px}
+.fund.gew .ins{background:var(--gold);border-color:var(--gold);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:15.5px}
+th{text-align:left;font-weight:400;color:var(--hell);padding:5px 10px 5px 0;border-bottom:1px solid var(--linie);width:45%}
+td{padding:5px 0;border-bottom:1px solid var(--linie)}
+svg.verlauf{width:100%;height:130px;display:block}
+svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
+.leiste{position:fixed;left:0;right:0;bottom:0;background:var(--dunkel);color:#f4eee2;z-index:20}
+.leiste div{max-width:1240px;margin:auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:14px "Public Sans",Arial,sans-serif}
+.leiste button{background:var(--gold);border-color:var(--gold);color:#fff}
+.leiste button.leise{background:none;color:#f4eee2;border-color:#6d675b}
+.seiten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr));gap:14px}
+.seite{aspect-ratio:1;background:#fbf7ef;color:#2b2a26;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.08);position:relative;overflow:hidden;padding:11%;font-size:9px;line-height:1.3}
+.seite.voll{padding:0;background:#ccc center/cover}
+.seite .k{font:600 6px "Public Sans",Arial,sans-serif;color:#9a6f22;letter-spacing:.06em;text-transform:uppercase}
+.seite .t{font-size:15px;line-height:1.05;margin:3px 0 6px}
+.seite .l{height:3px;background:#d9cfbd;border-radius:2px;margin:4px 0}
+.seite .zwei{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+.seite .zwei img,.seite .eins img{width:100%;aspect-ratio:4/3.2;object-fit:cover;display:block}
+.seite .eins img{aspect-ratio:4/3}
+.seite .tab div{display:flex;justify-content:space-between;border-bottom:1px solid #e3d9c7;padding:1px 0;font-size:7px}
+.seite .marke-t{position:absolute;inset:auto 8% 10% 8%;background:#fbf7efe6;padding:8% 7%}
+.seite .marke-t .t{font-size:20px;margin:0}
+.seite .nr{position:absolute;right:6px;bottom:4px;font:8px "Public Sans",Arial,sans-serif;color:#8a8273}
+.seite .weg{position:absolute;right:6px;top:6px;min-height:30px;width:30px;padding:0;border-radius:50%;background:#2b2a26cc;border:0;color:#fff;font-size:15px;line-height:1}
+.seite .plak{position:absolute;left:6%;bottom:6%;background:#fbf7efe6;padding:3px 6px;font-size:8px}
+.gruppe{display:flex;align-items:center;gap:8px;margin:22px 0 10px}
+.gruppe h2{margin:0;flex:1}
+.gruppe button{min-height:36px;width:40px;padding:0}
+.pakete{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:10px}
+.paket{background:var(--karte);border:1px solid var(--linie);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--ink);font:inherit;min-height:0}
+.paket.an{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.paket h3{margin:0;font-size:22px;font-weight:500}
+.paket ul{margin:4px 0 0;padding-left:18px;font-size:15.5px}
+.paket .preis{font:600 13px "Public Sans",Arial,sans-serif;color:var(--gold-tief);margin-top:auto}
+.hinweis{font:12.5px "Public Sans",Arial,sans-serif;color:var(--hell);margin:14px 0}
+.leer{padding:30px 0;color:var(--hell)}
+.seite .u{font-size:.75em}
+.seite.mitte{display:grid;place-items:center;text-align:center}
+.seite .wap{position:absolute;right:9%;top:9%;height:20%}
+.seite .ein{display:flex;gap:6px;margin:3px 0}
+.seite .ein b{font:600 .7em "Public Sans",sans-serif;color:#9a6f22;flex:none;width:28%}
+.seite .ein span{flex:1}
+.seite .warn{position:absolute;left:6px;top:6px;background:#b8862f;color:#fff;font:600 7px "Public Sans",sans-serif;padding:2px 5px;border-radius:3px}
+.seite figure{margin:0}.seite figcaption{font-size:.62em;margin-top:2px;color:#5c574d}
+.seite .txt{margin:4px 0;font-size:1em}
+.klick{display:contents;cursor:pointer}
+.seiten .seite{cursor:pointer}
+.ki-knopf{position:fixed;right:16px;bottom:84px;z-index:25;width:56px;height:56px;border-radius:50%;background:var(--gold);border:0;color:#fff;font:600 16px "Public Sans",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.chat{position:fixed;right:0;bottom:0;z-index:40;width:min(100%,440px);height:min(78vh,640px);background:var(--karte);border:1px solid var(--linie);border-radius:14px 14px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.25)}
+.chat-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--linie);font-family:"Public Sans",sans-serif}
+.chat-kopf button{min-height:36px;padding:4px 12px}
+.chat-liste{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px;font-size:16px;line-height:1.4;white-space:pre-wrap}
+.msg.ki{background:var(--bg);align-self:flex-start;border-top-left-radius:3px}
+.msg.ich{background:var(--ink);color:var(--bg);align-self:flex-end;border-top-right-radius:3px}
+.msg.denkt{color:var(--hell)}
+.chat .hinweis{margin:0 14px}
+.chat-fuss{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--linie)}
+textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid var(--linie);border-radius:6px;padding:8px 10px;background:var(--bg);color:var(--ink)}
+.chat-fuss textarea{resize:none}
+.gross{position:fixed;inset:0;z-index:35;background:rgba(20,18,14,.6);display:grid;place-items:center;padding:12px}
+.gross-in{background:var(--karte);border-radius:12px;width:min(100%,760px);max-height:94vh;overflow-y:auto;padding-bottom:14px}
+.gross-seiten{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;padding:14px}
+.gross-seiten .seite{font-size:clamp(11px,2.6vw,14px)}
+.gross-seiten .seite .t{font-size:2em}
+.gross-seiten .seite .k{font-size:.7em}
+.gross-seiten .seite .tab div{font-size:.85em}
+.gross-form{padding:0 14px;display:grid;gap:10px}
+.gross-form label{display:grid;gap:4px;font:13px "Public Sans",sans-serif;color:var(--hell)}
+.warn-in{color:var(--gold-tief);font-weight:600}
+.gross-in .knoepfe{padding:12px 14px 0}
+[hidden]{display:none!important}
+.schritte button{white-space:nowrap}
+@media(max-width:520px){.lang{display:none}#zurueck{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="kopf">
+  <span class="marke">Unmapped <span class="lang">· Ortsbuch-Werkstatt</span></span>
+  <nav class="schritte" aria-label="Schritte">
+    <button id="s-kiste" class="an">Stöbern</button><button id="s-buch">Buch</button><button id="s-paket">Paket</button>
+  </nav>
+</header>
+
+<section id="v-kiste">
+  <div class="held" style="background-image:url('img/tranchot.jpg')">
+    <small>Tranchot-Karte um 1810, Geobasis NRW, dl-de/zero-2-0</small>
+    <div><h1>Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
+  </div>
+  <main>
+    <div class="ki"><div class="punkt">KI</div><div class="blase"><p id="ki-text"></p><div class="vorschlaege" id="ki-vor"></div></div></div>
+    <div class="scroll" id="chips" role="tablist" aria-label="Themen"></div>
+    <div id="wand"></div>
+  </main>
+</section>
+
+<section id="v-buch" hidden>
+  <main>
+    <div class="ki"><div class="punkt">KI</div><div class="blase"><p id="ki-buch"></p><div class="vorschlaege" id="ki-buch-vor"></div></div></div>
+    <div id="seiten"></div>
+  </main>
+</section>
+
+<section id="v-paket" hidden>
+  <main>
+    <h2>Wähle dein Paket</h2>
+    <p id="paket-text"></p>
+    <div class="pakete" id="pakete"></div>
+    <p class="hinweis">Prototyp: Hier kann noch nichts gekauft werden. Preise stehen noch nicht fest.</p>
+    <p class="hinweis" id="paket-wahl"></p>
+  </main>
+</section>
+
+<button id="ki-knopf" class="ki-knopf" hidden aria-label="KI-Assistent öffnen">KI</button>
+
+<div id="chat" class="chat" hidden role="dialog" aria-label="KI-Assistent">
+  <div class="chat-kopf"><b>Dein Gestaltungs-Assistent</b><span><button class="leise" id="chat-neu">Neu</button> <button class="leise" id="chat-zu" aria-label="Schließen">×</button></span></div>
+  <div id="chat-liste" class="chat-liste" aria-live="polite"></div>
+  <p id="chat-status" class="hinweis"></p>
+  <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle Luftbilder von 1937 ins Buch"></textarea><button id="chat-senden">Senden</button></div>
+</div>
+
+<div id="gross" class="gross" hidden role="dialog" aria-label="Seite bearbeiten">
+  <div class="gross-in">
+    <div class="chat-kopf"><b id="gross-kopf">Seite</b><button class="leise" id="gross-zu" aria-label="Schließen">×</button></div>
+    <div id="gross-seiten" class="gross-seiten"></div>
+    <div id="gross-form" class="gross-form"></div>
+    <div class="knoepfe"><button id="gross-speichern">Speichern</button><button class="leise" id="gross-ki">KI schreibt die Texte</button></div>
+  </div>
+</div>
+
+<div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Weiter stöbern</button> <button id="weiter">Buch ansehen</button></span></div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const zahlFmt = n => n.toLocaleString("de-DE");
+const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
+const KEY = "ortsbuch-werkstatt-elsdorf";
+let D = null, filter = "Alle", ansicht = "kiste", offen = {};
+let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), paket: "", texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
+
+const PAKETE = [
+  {id: "buch", name: "Ortsbuch", teile: ["Druckfertiges PDF, 21 × 21 cm", "Alle Seiten aus deiner Auswahl", "Quellenseite mit allen Lizenzen"]},
+  {id: "poster", name: "Ortsbuch + Poster", teile: ["Alles aus dem Ortsbuch", "Zeitreise-Poster A2 mit deinen Karten", "Druckfertig für jede Druckerei"]},
+  {id: "geschenk", name: "Geschenkpaket", teile: ["Ortsbuch und Poster", "Einband für ein Hohlbuch", "Persönliche Widmung auf Seite 2"]}
+];
+const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", dop: "Heute"};
+
+function verlaufSvg(reihe) {
+  const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
+  const p = ws.map((v, i) => [10 + i / (ws.length - 1) * (w - 20), 14 + (hi - v) / ((hi - lo) || 1) * (h - 40)]);
+  const im = ws.indexOf(hi);
+  return `<svg class="verlauf" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Einwohnerverlauf">
+<polyline points="${p.map(q => q.join(",")).join(" ")}" fill="none" stroke="#b8862f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+<text x="10" y="${h - 4}">${esc(reihe[0][0])}</text><text x="${w - 10}" y="${h - 4}" text-anchor="end">${esc(reihe.at(-1)[0])}</text></svg>
+<p>Von ${zahlFmt(ws[0])} auf ${zahlFmt(ws.at(-1))} Einwohner, Höchststand ${zahlFmt(hi)} im Jahr ${esc(reihe[im][0])}.</p>`;
+}
+
+function karte(f) {
+  const gew = st.buch.includes(f.id), sp = st.spaeter.includes(f.id);
+  const breit = f.tabelle || f.reihe;
+  let koerper = "";
+  if (f.tabelle) koerper = `<table>${f.tabelle.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</table>`;
+  else if (f.reihe) koerper = verlaufSvg(f.reihe);
+  else if (f.text) {
+    const lang = f.text.length > 190;
+    koerper = `<p class="${lang && !offen[f.id] ? "zu" : ""}">${esc(f.text)}</p>` + (lang ? `<button class="mehr" data-mehr="${esc(f.id)}">${offen[f.id] ? "Weniger" : "Ganzen Text lesen"}</button>` : "");
+  }
+  const jahr = f.jahr && f.thema !== "Zeittafel" && f.typ !== "karte" ? `<i>${esc(f.jahr)}</i>` : (f.typ === "karte" ? `<i>${esc(f.jahr)}</i>` : "");
+  const bild = f.bild ? `<img src="${esc(f.bild)}" alt="" loading="lazy" class="${f.etikett === "Wappen" ? "wappen" : ""}">` : "";
+  return `<article class="fund${breit ? " breit" : ""}${gew ? " gew" : ""}${sp ? " spaet" : ""}" data-id="${esc(f.id)}">${bild}<div class="in">
+<div class="zeile"><span>${esc(f.etikett || f.typ)}</span>${jahr}</div><h3>${esc(f.titel)}</h3>${koerper}
+<div class="quelle">${esc(f.quelle)} · ${f.bildlink ? `<a href="${esc(f.bildlink)}" target="_blank" rel="noopener">${esc(f.lizenz)}</a>` : esc(f.lizenz)}</div>
+<div class="knoepfe"><button class="ins">${gew ? "Im Buch ✓" : "Ins Buch"}</button><button class="leise sp">${sp ? "Zurückholen" : "Später"}</button></div></div></article>`;
+}
+
+function gruppen(liste) {
+  const g = {};
+  for (const f of liste) (g[f.thema || "Weitere Funde"] ||= []).push(f);
+  return g;
+}
+
+function zeigeKiste() {
+  const g = gruppen(D.funde);
+  const themen = THEMEN.filter(t => g[t]);
+  $("chips").innerHTML = ["Alle", ...themen].map(t => `<button class="chip${filter === t ? " an" : ""}" role="tab" aria-selected="${filter === t}" data-chip="${esc(t)}">${esc(t)}<b>${t === "Alle" ? D.funde.length : g[t].length}</b></button>`).join("");
+  const zeigen = filter === "Alle" ? themen : [filter];
+  $("wand").innerHTML = zeigen.map(t => `<h2>${esc(t)}<span>${g[t].length}</span></h2><div class="wand">${g[t].map(karte).join("")}</div>`).join("");
+}
+
+function kiText() {
+  const g = gruppen(D.funde), n = st.buch.length;
+  const lb = (g["Von oben: Luftbilder"] || []).length;
+  if (!n) return [`Ich habe für Elsdorf ${D.funde.length} Funde zusammengetragen: ${lb} alte Luftbilder, ${(g["Zeittafel"] || []).length} Stationen für eine Zeittafel, ${(g["Menschen aus dem Ort"] || []).length} Menschen aus dem Ort und einiges, was der Tagebau genommen hat. Womit fangen wir an?`,
+    [["Starte mit den Zahlen", "Steckbrief"], ["Zeig mir die alten Luftbilder", "Von oben: Luftbilder"], ["Was hat der Tagebau genommen?", "Was der Tagebau nahm"], ["Erzähl mir Kurioses", "Kuriositäten"]]];
+  const gewThemen = new Set(D.funde.filter(f => st.buch.includes(f.id)).map(f => f.thema));
+  const fehlt = [["Karten durch die Zeit", "Eine alte Karte als Einstieg?"], ["Zeittafel", "Eine Zeittafel gibt dem Buch einen roten Faden."], ["Von oben: Luftbilder", "Die Luftbilder von 1937 sind etwas Besonderes."], ["Menschen aus dem Ort", "Wer kommt eigentlich aus Elsdorf?"]].filter(x => !gewThemen.has(x[0]));
+  const s = seitenZaehlen();
+  return [`Schon ${n} ${n === 1 ? "Fund" : "Funde"} im Buch, das sind etwa ${s} Seiten. ${fehlt.length ? fehlt[0][1] : "Das Buch hat schon alles, was ein gutes Ortsbuch braucht. Schau es dir an."}`,
+    fehlt.slice(0, 3).map(x => [x[0], x[0]])];
+}
+
+function zeigeKi() {
+  const [t, v] = kiText();
+  $("ki-text").textContent = t;
+  $("ki-vor").innerHTML = v.map(x => `<button data-geh="${esc(x[1])}">${esc(x[0])}</button>`).join("") + `<button data-frag="">Mit der KI reden</button>`;
+}
+
+// --- Buch: dieselbe feste Zuordnung wie auswahl_zu_bauplan.py ---
+const EPOCHE_TEXT = {
+  tranchot: "Französische Ingenieure unter Jean Joseph Tranchot begannen 1801, das Rheinland zu vermessen. Nach 1815 setzten preußische Offiziere unter Karl von Müffling die Arbeit fort.",
+  uraufnahme: "Die Preußische Uraufnahme entstand zwischen 1836 und 1850. Sie ist farbig: Grün für Gärten und Wiesen, Braun für Wege, gepunktet die Heide.",
+  neuaufnahme: "Die Preußische Neuaufnahme entstand zwischen 1891 und 1912. Sie zeigt Bahnlinien, Ziegeleien und das neue Netz aus geraden Feldwegen.",
+  dop: "Das aktuelle Luftbild von Geobasis NRW."
+};
+const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
+const fundText = f => st.fundtexte[f.id] ?? f.text ?? "";
+const offenerText = f => istKuladig(f) && !st.fundtexte[f.id];
+
+function stuecke(eintraege, grenze) {
+  const teile = []; let s = [], z = 0;
+  for (const e of eintraege) {
+    const l = fundText(e).length + (e.titel || "").length + 40;
+    if (s.length && z + l > grenze) { teile.push(s); s = []; z = 0; }
+    s.push(e); z += l;
+  }
+  if (s.length) teile.push(s);
+  return teile;
+}
+
+function mitText(s) {
+  const t = st.texte[s.key] || {};
+  s.titel = t.titel ?? s.titel;
+  s.text = t.text ?? s.text ?? "";
+  return s;
+}
+
+function seitenBauen() {
+  const gew = D.funde.filter(f => st.buch.includes(f.id));
+  const g = gruppen(gew);
+  const out = [];
+  out.push({art: "titel", key: "titel", n: 1}, {art: "widmung", key: "widmung", n: 1});
+  for (const t of st.reihe.filter(t => g[t])) {
+    const fs = g[t], teil = {thema: t, seiten: []};
+    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: "Elsdorf in Zahlen", kicker: "Steckbrief"})); out.push(teil); continue; }
+    for (const f of fs.filter(f => f.typ === "karte")) {
+      if (EPOCHE[f.ebene]) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: EPOCHE[f.ebene], kicker: f.titel, text: EPOCHE_TEXT[f.ebene], bild: f.bild}));
+      else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
+      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: "Das alte Dorf im heutigen Elsdorf", kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: "img/uraufnahme.jpg"}));
+    }
+    const gesch = fs.filter(f => f.typ === "geschichte" || f.typ === "kopf");
+    const teile = stuecke(gesch, t === "Zeittafel" ? 2900 : 2400);
+    teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? "Elsdorf in Daten" : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
+    const bilder = fs.filter(f => (f.typ === "foto" || f.typ === "luftbild") && f.bild);
+    for (let i = 0; i < bilder.length; i += 2) { const b = bilder.slice(i, i + 2); teil.seiten.push(mitText({art: "bild", key: `bild:${t}:${i / 2}`, funde: b, n: 1, kicker: t, titel: b.length === 1 ? b[0].titel : t})); }
+    out.push(teil);
+  }
+  out.push({art: "notizen", key: "notizen", n: 1}, {art: "quellen", key: "quellen", n: 1}, {art: "kolophon", key: "kolophon", n: 1});
+  return out;
+}
+
+function alleSeiten() {
+  const liste = [];
+  let nr = 1;
+  for (const x of seitenBauen()) for (const s of (x.seiten || [x])) { s.nr = nr; nr += s.n; liste.push(s); }
+  return liste;
+}
+
+function seitenZaehlen() {
+  return alleSeiten().reduce((a, s) => a + s.n, 0);
+}
+
+// Eine Seite als HTML. gross=true zeigt den echten Text (Großansicht), sonst Platzhalterlinien.
+function seiteHtml(s, gross) {
+  const linien = k => Array.from({length: k}, (_, i) => `<div class="l" style="width:${70 + (i * 37) % 30}%"></div>`).join("");
+  const text = t => gross ? `<p class="txt">${esc(t)}</p>` : linien(Math.max(2, Math.min(6, Math.round((t || "").length / 60))));
+  const offen = s.funde && s.funde.some(offenerText) ? `<span class="warn">Text noch umschreiben</span>` : "";
+  const nr = n => `<span class="nr">${n}</span>`;
+  switch (s.art) {
+    case "titel": return [`<div class="seite voll" style="background-image:url('img/tranchot.jpg')"><div class="marke-t"><div class="k">1801 – heute</div><div class="t">Elsdorf</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
+    case "widmung": return [`<div class="seite mitte"><i>${esc(st.widmung)}</i>${nr(s.nr)}</div>`];
+    case "steckbrief": {
+      const tab = s.funde.find(f => f.tabelle), w = s.funde.find(f => f.etikett === "Wappen");
+      return [`<div class="seite">${w ? `<img src="${esc(w.bild)}" alt="" class="wap">` : ""}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" style="width:100%;margin-top:6%"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+    }
+    case "epoche":
+    case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];
+    case "zeitleiste": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${["hist_dop-1970", "hist_dop-1998", "hist_dop-2010", "dop"].map(k => `<img src="img/${k}.jpg" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+    case "liste": return [`<div class="seite">${offen}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.funde.map(f => `<div class="ein"><b>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}</b><span>${gross ? (f.typ === "kopf" && f.etikett ? `<em>${esc(f.etikett)}.</em> ` : "") + esc(fundText(f)) : `<span class="l" style="display:block;width:95%"></span><span class="l" style="display:block;width:70%"></span>`}</span></div>`).join("")}${nr(s.nr)}</div>`];
+    case "bild": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
+    case "notizen": return [`<div class="seite"><div class="t">Notizen</div>${Array.from({length: 9}, () => `<div class="l" style="background:#e6ddcc;height:1px;margin:9% 0"></div>`).join("")}${nr(s.nr)}</div>`];
+    case "quellen": return [`<div class="seite"><div class="t">Quellen</div>${gross ? `<p class="txt">Karten: Geobasis NRW, dl-de/zero-2-0 und dl-de/by-2-0. Fotos und Luftbilder mit Urheber und Lizenz je Bild. Texte nach den Belegen der Fundkiste.</p>` : linien(10)}${nr(s.nr)}</div>`];
+    default: return [`<div class="seite mitte"><div><b style="font-size:1.6em">Unmapped</b><br>getunmapped.de</div>${nr(s.nr)}</div>`];
+  }
+}
+
+function mini(s) {
+  const weg = s.funde ? `<button class="weg" data-weg="${esc(s.funde.map(f => f.id).join(","))}" aria-label="Seite entfernen">×</button>` : "";
+  const teile = seiteHtml(s, false);
+  return teile.map((h, i) => `<div class="klick" data-seite="${esc(s.key)}" role="button" tabindex="0" aria-label="Seite ${s.nr + i} öffnen">${h}${i === teile.length - 1 ? weg : ""}</div>`).join("");
+}
+
+function zeigeBuch() {
+  const teile = seitenBauen(), s = seitenZaehlen(), n = st.buch.length;
+  $("ki-buch").textContent = n ? `So sieht dein Buch gerade aus: ${s} Seiten aus ${n} Funden. Tipp auf eine Seite, um sie groß zu sehen und zu bearbeiten. Mit den Pfeilen verschiebst du ganze Themen, mit × nimmst du Seiten heraus. Oder sag mir einfach unten, was ich ändern soll.` : "Dein Buch ist noch leer. Leg in der Fundkiste ein paar Funde ins Buch oder sag mir, worum es in deinem Buch gehen soll.";
+  $("ki-buch-vor").innerHTML = n ? `<button data-frag="Schreib die Texte auf den Kartenseiten passend für Elsdorf neu.">Texte für Elsdorf schreiben</button><button data-frag="Was fehlt meinem Buch noch?">Was fehlt noch?</button><button data-ansicht="paket">Weiter zum Paket</button>` : `<button data-frag="Stell mir ein Buch über das verschwundene Elsdorf zusammen.">Stell mir ein Buch zusammen</button><button data-ansicht="kiste">Zur Fundkiste</button>`;
+  alleSeiten();
+  const kopf = teile.filter(t => !t.seiten && (t.art === "titel" || t.art === "widmung"));
+  const fuss = teile.filter(t => !t.seiten && !(t.art === "titel" || t.art === "widmung"));
+  const blocks = teile.filter(t => t.seiten);
+  let html = `<h2>Anfang</h2><div class="seiten">${kopf.map(mini).join("")}</div>`;
+  blocks.forEach((b, i) => {
+    const c = b.seiten.reduce((a, x) => a + x.n, 0);
+    html += `<div class="gruppe"><h2>${esc(b.thema)}<span>${c} ${c === 1 ? "Seite" : "Seiten"}</span></h2><button class="leise" data-hoch="${esc(b.thema)}" aria-label="Thema nach vorne" ${i === 0 ? "disabled" : ""}>↑</button><button class="leise" data-runter="${esc(b.thema)}" aria-label="Thema nach hinten" ${i === blocks.length - 1 ? "disabled" : ""}>↓</button></div>`;
+    html += `<div class="seiten">${b.seiten.map(mini).join("")}</div>`;
+  });
+  html += `<h2>Schluss</h2><div class="seiten">${fuss.map(mini).join("")}</div>`;
+  $("seiten").innerHTML = html;
+}
+
+// --- Großansicht und Bearbeiten ---
+let offeneSeite = null;
+function oeffneSeite(key) {
+  const s = alleSeiten().find(x => x.key === key);
+  if (!s) { schliesseSeite(); return; }
+  offeneSeite = key;
+  $("gross-seiten").innerHTML = seiteHtml(s, true).join("");
+  let form = "";
+  if (s.art === "titel") form = `<label>Untertitel<input id="f-untertitel" value="${esc(st.untertitel)}"></label>`;
+  else if (s.art === "widmung") form = `<label>Widmung<textarea id="f-widmung" rows="3">${esc(st.widmung)}</textarea></label>`;
+  else if (["epoche", "ueberlagerung", "zeitleiste", "bild", "steckbrief"].includes(s.art)) form = `<label>Überschrift<input id="f-titel" value="${esc(s.titel)}"></label><label>Text<textarea id="f-text" rows="5">${esc(s.text)}</textarea></label>`;
+  else if (s.art === "liste") form = `<label>Überschrift<input id="f-titel" value="${esc(s.titel)}"></label>` + s.funde.map(f => `<label>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}${offenerText(f) ? ' <span class="warn-in">KuLaDig-Text, bitte umschreiben</span>' : ""}<textarea data-fund="${esc(f.id)}" rows="3">${esc(fundText(f))}</textarea></label>`).join("");
+  else form = `<p class="hinweis">Diese Seite füllt sich beim Drucken von selbst.</p>`;
+  $("gross-form").innerHTML = form;
+  $("gross-ki").hidden = !["epoche", "ueberlagerung", "zeitleiste", "bild", "liste", "steckbrief", "widmung", "titel"].includes(s.art);
+  $("gross-kopf").textContent = `Seite ${s.nr}${s.n > 1 ? "–" + (s.nr + 1) : ""}`;
+  $("gross").hidden = false;
+}
+function schliesseSeite() { offeneSeite = null; $("gross").hidden = true; }
+function speichereSeite() {
+  if (!offeneSeite) return;
+  const k = offeneSeite;
+  if ($("f-untertitel")) st.untertitel = $("f-untertitel").value.trim() || "Mein Ortsbuch";
+  if ($("f-widmung")) st.widmung = $("f-widmung").value.trim();
+  if ($("f-titel")) (st.texte[k] ||= {}).titel = $("f-titel").value.trim();
+  if ($("f-text")) (st.texte[k] ||= {}).text = $("f-text").value.trim();
+  document.querySelectorAll("#gross-form textarea[data-fund]").forEach(t => {
+    const f = D.funde.find(x => x.id === t.dataset.fund);
+    if (f && t.value.trim() !== (f.text || "")) st.fundtexte[f.id] = t.value.trim();
+  });
+  alles(); oeffneSeite(k);
+}
+
+// --- KI-Assistent (echtes Claude über die Seite) ---
+let sample = null, laeuft = null;
+const SERVER = document.querySelector('meta[name="werkstatt-server"]')?.content.trim() || "";
+const MAX_RUNDEN = 10, MAX_VERLAUF = 70;
+const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+
+Regeln:
+- Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
+- Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
+- Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
+- Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.`;
+
+function kurz(f) {
+  return {id: f.id, thema: f.thema, art: f.etikett || f.typ, titel: f.titel, jahr: f.jahr || "", text: fundText(f).slice(0, 260), quelle: f.quelle, im_buch: st.buch.includes(f.id)};
+}
+const WERKZEUGE = [
+  {name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+   inputSchema: {type: "object", properties: {suchtext: {type: "string"}, thema: {type: "string"}}},
+   execute: ({suchtext = "", thema = ""}) => {
+     if (!suchtext && !thema) { const g = gruppen(D.funde); return THEMEN.filter(t => g[t]).map(t => ({thema: t, anzahl: g[t].length, im_buch: g[t].filter(f => st.buch.includes(f.id)).length})); }
+     const w = suchtext.toLowerCase().split(/\s+/).filter(Boolean);
+     return D.funde.filter(f => (!thema || f.thema === thema) && w.every(x => `${f.titel} ${f.text || ""} ${f.etikett || ""} ${f.jahr || ""}`.toLowerCase().includes(x))).slice(0, 15).map(kurz);
+   }},
+  {name: "ins_buch", description: "Legt Funde (ids) ins Buch.", inputSchema: {type: "object", properties: {ids: {type: "array", items: {type: "string"}}}, required: ["ids"]},
+   execute: ({ids}) => { const ok = ids.filter(id => D.funde.some(f => f.id === id)); st.buch = [...new Set([...st.buch, ...ok])]; st.spaeter = st.spaeter.filter(x => !ok.includes(x)); alles(); return {im_buch: ok.length, seiten: seitenZaehlen()}; }},
+  {name: "aus_buch", description: "Nimmt Funde (ids) aus dem Buch.", inputSchema: {type: "object", properties: {ids: {type: "array", items: {type: "string"}}}, required: ["ids"]},
+   execute: ({ids}) => { st.buch = st.buch.filter(x => !ids.includes(x)); alles(); return {seiten: seitenZaehlen()}; }},
+  {name: "buch_ansehen", description: "Zeigt alle Seiten des Buchs in Reihenfolge: key, Art, Seitenzahl, Überschrift, Text und die Funde darauf.",
+   execute: () => alleSeiten().map(s => ({key: s.key, art: s.art, seite: s.nr, ueberschrift: s.titel || "", text: (s.text || "").slice(0, 300), funde: (s.funde || []).map(f => ({id: f.id, titel: f.titel, jahr: f.jahr || "", text: fundText(f).slice(0, 200), umschreiben_noetig: offenerText(f)}))}))},
+  {name: "seite_text_setzen", description: "Setzt Überschrift und/oder Text einer Seite (key aus buch_ansehen). Für Seiten der Arten epoche, ueberlagerung, zeitleiste, bild, steckbrief, liste (nur Überschrift).",
+   inputSchema: {type: "object", properties: {key: {type: "string"}, ueberschrift: {type: "string"}, text: {type: "string"}}, required: ["key"]},
+   execute: ({key, ueberschrift, text}) => { if (!alleSeiten().some(s => s.key === key)) throw new Error("Seite nicht gefunden"); const t = (st.texte[key] ||= {}); if (ueberschrift != null) t.titel = ueberschrift; if (text != null) t.text = text; alles(); return "ok"; }},
+  {name: "fund_text_setzen", description: "Ersetzt den Text eines Fundes im Buch durch eine eigene Formulierung (z. B. für KuLaDig-Texte oder kürzere Fassungen).",
+   inputSchema: {type: "object", properties: {id: {type: "string"}, text: {type: "string"}}, required: ["id", "text"]},
+   execute: ({id, text}) => { if (!D.funde.some(f => f.id === id)) throw new Error("Fund nicht gefunden"); st.fundtexte[id] = text; alles(); return "ok"; }},
+  {name: "titel_setzen", description: "Setzt Untertitel des Buchs und/oder die Widmung auf Seite 2.",
+   inputSchema: {type: "object", properties: {untertitel: {type: "string"}, widmung: {type: "string"}}},
+   execute: ({untertitel, widmung}) => { if (untertitel) st.untertitel = untertitel; if (widmung != null) st.widmung = widmung; alles(); return "ok"; }},
+  {name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
+   inputSchema: {type: "object", properties: {thema: {type: "string"}, position: {type: "integer"}}, required: ["thema", "position"]},
+   execute: ({thema, position}) => { if (!st.reihe.includes(thema)) throw new Error("Unbekanntes Thema"); const aktiv = st.reihe.filter(x => D.funde.some(f => f.thema === x && st.buch.includes(f.id)) && x !== thema); aktiv.splice(Math.max(0, Math.min(position, aktiv.length)), 0, thema); st.reihe = [...aktiv, ...st.reihe.filter(x => !aktiv.includes(x))]; alles(); return "ok"; }},
+  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Funde stöbern), buch (Seiten), paket.",
+   inputSchema: {type: "object", properties: {ansicht: {type: "string", enum: ["kiste", "buch", "paket"]}}, required: ["ansicht"]},
+   execute: ({ansicht: a}) => { geh(a); return "ok"; }}
+];
+
+function zeigeChat() {
+  $("chat-liste").innerHTML = st.chat.map(m => `<div class="msg ${m.role === "user" ? "ich" : "ki"}">${esc(m.content)}</div>`).join("") || `<div class="msg ki">Hallo! Sag mir, was in dein Buch soll, oder frag mich etwas über Elsdorf. Ich kann Funde suchen, ins Buch legen, Seiten sortieren und Texte schreiben.</div>`;
+  $("chat-liste").scrollTop = $("chat-liste").scrollHeight;
+}
+function chatAuf(frage) {
+  $("chat").hidden = false; zeigeChat();
+  if (frage) { $("chat-eingabe").value = frage; }
+  $("chat-eingabe").focus();
+}
+function standZeile() {
+  return `Stand: ${st.buch.length} Funde im Buch, ${seitenZaehlen()} Seiten, Ansicht: ${ansicht}${offeneSeite ? ", geöffnete Seite: " + offeneSeite : ""}.`;
+}
+async function werkzeugAusfuehren(name, input) {
+  const w = WERKZEUGE.find(x => x.name === name);
+  if (!w) return {inhalt: "Unbekanntes Werkzeug", fehler: true};
+  try { const r = await w.execute(input || {}); return {inhalt: typeof r === "string" ? r : JSON.stringify(r)}; }
+  catch (e) { return {inhalt: e?.message || "Fehler", fehler: true}; }
+}
+// Antwort über den eigenen Server: der Verlauf (st.api) wird nur angehängt, nie umgeschrieben.
+async function ueberServer(frage, zeile) {
+  const {BetaMessageStream} = await import("./claude-stream.js");
+  if (st.api.length > MAX_VERLAUF) st.api = [];
+  const inhalt = [];
+  const letzte = st.api[st.api.length - 1];
+  if (letzte?.role === "assistant") for (const b of letzte.content) if (b.type === "tool_use") inhalt.push({type: "tool_result", tool_use_id: b.id, content: "Abgebrochen.", is_error: true});
+  inhalt.push({type: "text", text: `${frage}\n\n[${standZeile()}]`});
+  st.api.push({role: "user", content: inhalt});
+  let text = "";
+  for (let runde = 0; runde < MAX_RUNDEN; runde++) {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({messages: st.api}), signal: laeuft.signal});
+    if (!res.ok) {
+      st.api.pop();
+      if (res.status === 429) throw Object.assign(new Error(), {code: "rate_limited"});
+      if (res.status === 413) { st.api = []; throw new Error("Das Gespräch war zu lang. Ich fange neu an, frag bitte noch einmal."); }
+      throw new Error(`Server antwortet mit ${res.status}`);
+    }
+    const strom = BetaMessageStream.fromReadableStream(res.body);
+    strom.on("text", (_d, gesamt) => { zeile.textContent = (text ? text + "\n\n" : "") + gesamt; $("chat-liste").scrollTop = 1e9; });
+    const msg = await strom.finalMessage();
+    st.api.push({role: "assistant", content: msg.content});
+    const neu = msg.content.filter(b => b.type === "text").map(b => b.text).join("").trim();
+    if (neu) text = (text ? text + "\n\n" : "") + neu;
+    if (msg.stop_reason === "refusal") return text || "Dabei kann ich nicht helfen.";
+    if (msg.stop_reason !== "tool_use") return text || "Erledigt.";
+    zeile.textContent = (text ? text + "\n\n" : "") + "Arbeitet am Buch …";
+    const ergebnisse = [];
+    for (const b of msg.content) if (b.type === "tool_use") {
+      const r = await werkzeugAusfuehren(b.name, b.input);
+      ergebnisse.push({type: "tool_result", tool_use_id: b.id, content: r.inhalt, ...(r.fehler ? {is_error: true} : {})});
+    }
+    st.api.push({role: "user", content: ergebnisse});
+    sichern();
+  }
+  return text || "Das waren viele Schritte auf einmal. Sag mir, wie es weitergehen soll.";
+}
+async function ueberClaude(zeile) {
+  const verlauf = st.chat.slice(-12);
+  const eingabe = [{role: "user", content: ANWEISUNG + "\n\n" + standZeile() + "\n\nErste Nachricht des Menschen folgt."}, {role: "assistant", content: "Verstanden."}, ...verlauf];
+  const r = await sample(eingabe, {tools: WERKZEUGE, signal: laeuft.signal, cache: false, onText: ({text}) => { zeile.textContent = text; $("chat-liste").scrollTop = 1e9; }});
+  return r.text || "Erledigt.";
+}
+async function senden() {
+  const frage = $("chat-eingabe").value.trim();
+  if (!frage || laeuft) return;
+  if (!sample && !SERVER) { $("chat-status").textContent = "Die KI ist hier noch nicht eingerichtet."; return; }
+  $("chat-eingabe").value = "";
+  st.chat.push({role: "user", content: frage}); sichern(); zeigeChat();
+  const zeile = document.createElement("div"); zeile.className = "msg ki denkt"; zeile.textContent = "Denkt nach …"; $("chat-liste").append(zeile);
+  laeuft = new AbortController(); $("chat-senden").disabled = true;
+  try {
+    st.chat.push({role: "assistant", content: sample ? await ueberClaude(zeile) : await ueberServer(frage, zeile)});
+  } catch (e) {
+    const t = e?.code === "rate_limited" ? "Gerade zu viele Anfragen. Versuch es gleich noch einmal." : e?.code === "not_granted" ? "Die KI wurde für diese Seite nicht freigegeben." : "Das hat nicht geklappt: " + (e?.message || "unbekannter Fehler");
+    st.chat.push({role: "assistant", content: t});
+  }
+  st.chat = st.chat.slice(-30);
+  laeuft = null; $("chat-senden").disabled = false; sichern(); zeigeChat();
+  if (offeneSeite) oeffneSeite(offeneSeite);
+}
+
+function zeigePaket() {
+  const s = seitenZaehlen();
+  $("paket-text").textContent = st.buch.length ? `Dein Ortsbuch Elsdorf hat ${s} Seiten aus ${st.buch.length} Funden. Du bekommst druckfertige Dateien und kannst sie bei jeder Druckerei drucken lassen.` : "Leg zuerst ein paar Funde ins Buch.";
+  $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
+  const p = PAKETE.find(x => x.id === st.paket);
+  $("paket-wahl").textContent = p ? `Gewählt: ${p.name}. Im fertigen Produkt ginge es hier zur Kasse.` : "";
+}
+
+function leiste() {
+  const n = st.buch.length, s = seitenZaehlen();
+  $("zahl").textContent = n ? `${n} ${n === 1 ? "Fund" : "Funde"} · ${s} Seiten` : "Noch nichts im Buch";
+  $("zurueck").hidden = ansicht === "kiste";
+  $("weiter").textContent = ansicht === "kiste" ? "Buch ansehen" : ansicht === "buch" ? "Zum Paket" : "Zum Buch";
+}
+
+function alles() {
+  for (const v of ["kiste", "buch", "paket"]) { $("v-" + v).hidden = ansicht !== v; $("s-" + v).classList.toggle("an", ansicht === v); }
+  if (ansicht === "kiste") { zeigeKiste(); zeigeKi(); }
+  if (ansicht === "buch") zeigeBuch();
+  if (ansicht === "paket") zeigePaket();
+  leiste(); sichern();
+}
+
+function geh(v) { ansicht = v; alles(); scrollTo({top: 0}); }
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) { const k = e.target.closest(".klick"); if (k) oeffneSeite(k.dataset.seite); return; }
+  const k = b.closest(".fund");
+  if (k && b.classList.contains("ins")) { const id = k.dataset.id; st.buch = st.buch.includes(id) ? st.buch.filter(x => x !== id) : [...st.buch, id]; st.spaeter = st.spaeter.filter(x => x !== id); alles(); return; }
+  if (k && b.classList.contains("sp")) { const id = k.dataset.id; st.spaeter = st.spaeter.includes(id) ? st.spaeter.filter(x => x !== id) : [...st.spaeter, id]; st.buch = st.buch.filter(x => x !== id); alles(); return; }
+  if (b.dataset.mehr) { offen[b.dataset.mehr] = !offen[b.dataset.mehr]; zeigeKiste(); return; }
+  if (b.dataset.chip) { filter = b.dataset.chip; zeigeKiste(); return; }
+  if (b.dataset.geh) { filter = b.dataset.geh; zeigeKiste(); $("chips").scrollIntoView({behavior: "smooth"}); return; }
+  if (b.dataset.weg) { const ids = b.dataset.weg.split(","); st.buch = st.buch.filter(x => !ids.includes(x)); alles(); return; }
+  if (b.dataset.hoch || b.dataset.runter) {
+    const t = b.dataset.hoch || b.dataset.runter, aktiv = st.reihe.filter(x => D.funde.some(f => f.thema === x && st.buch.includes(f.id)));
+    const i = aktiv.indexOf(t), j = b.dataset.hoch ? i - 1 : i + 1;
+    if (j < 0 || j >= aktiv.length) return;
+    const a = st.reihe.indexOf(t), c = st.reihe.indexOf(aktiv[j]);
+    [st.reihe[a], st.reihe[c]] = [st.reihe[c], st.reihe[a]]; alles(); return;
+  }
+  if (b.dataset.frag != null) { chatAuf(b.dataset.frag); if (b.dataset.frag) senden(); return; }
+  if (b.id === "chat-zu") { $("chat").hidden = true; return; }
+  if (b.id === "chat-senden") { senden(); return; }
+  if (b.id === "ki-knopf") { chatAuf(""); return; }
+  if (b.id === "gross-zu") { schliesseSeite(); return; }
+  if (b.id === "gross-speichern") { speichereSeite(); return; }
+  if (b.id === "gross-ki") { chatAuf(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`); senden(); return; }
+  if (b.id === "chat-neu") { st.chat = []; st.api = []; sichern(); zeigeChat(); return; }
+  if (b.dataset.paket) { st.paket = st.paket === b.dataset.paket ? "" : b.dataset.paket; alles(); return; }
+  if (b.dataset.ansicht) { geh(b.dataset.ansicht); return; }
+  if (b.id === "weiter") { geh(ansicht === "kiste" ? "buch" : ansicht === "buch" ? "paket" : "buch"); return; }
+  if (b.id === "zurueck") { geh("kiste"); return; }
+  if (b.id.startsWith("s-")) { geh(b.id.slice(2)); return; }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
+  if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
+  if (e.key === "Escape") { schliesseSeite(); $("chat").hidden = true; }
+});
+if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine Nachrichten gehen zur Antwort an die KI Claude (Anthropic). <a href="../../datenschutz.html" target="_blank">Datenschutz</a>'; }
+else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
+addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde || []).map(f => ({Thema: f.thema, Art: f.etikett, Titel: f.titel, Jahr: f.jahr || "", Text: f.text || "", Quelle: f.quelle, Lizenz: f.lizenz, "Im Buch": st.buch.includes(f.id) ? "ja" : ""}))));
+
+fetch("data.json").then(r => r.json()).then(d => {
+  D = d;
+  const ids = new Set(D.funde.map(f => f.id));
+  st.buch = st.buch.filter(x => ids.has(x)); st.spaeter = st.spaeter.filter(x => ids.has(x));
+  for (const t of THEMEN) if (!st.reihe.includes(t)) st.reihe.push(t);
+  $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
+  const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } alles(); };
+  window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+}).catch(() => { $("wand").innerHTML = `<p class="leer">Die Funde konnten nicht geladen werden.</p>`; });
+}
+</script>
+</body>
+</html>

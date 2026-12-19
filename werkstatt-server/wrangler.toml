@@ -1,0 +1,16 @@
+# Cloudflare Worker für den KI-Assistenten der Ortsbuch-Werkstatt.
+# Der API-Schlüssel kommt NICHT hierher, sondern als Secret ANTHROPIC_API_KEY ins Cloudflare-Dashboard.
+name = "ortsbuch-werkstatt"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+# Seiten, die den Assistenten benutzen dürfen (durch Komma getrennt)
+ERLAUBTE_SEITEN = "https://getunmapped.de,https://www.getunmapped.de"
+
+# Höchstens 15 Anfragen pro Minute und Besucher (IP)
+[[ratelimits]]
+name = "BEGRENZER"
+namespace_id = "1001"
+simple = { limit = 15, period = 60 }
