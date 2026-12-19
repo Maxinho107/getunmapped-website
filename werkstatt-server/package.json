@@ -1,0 +1,17 @@
+{
+  "name": "ortsbuch-werkstatt-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "browser": "esbuild werkzeug/browser-stream.mjs --bundle --format=esm --minify --platform=browser --outfile=../ortsbuch/werkstatt/claude-stream.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.17.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.176.0",
+    "esbuild": "0.28.2"
+  }
+}

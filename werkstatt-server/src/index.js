@@ -1,0 +1,106 @@
+// KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
+//
+// Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
+// legt dieser Server fest, damit niemand ihn als freien Chatbot benutzen kann.
+// Die Werkzeuge selbst laufen im Browser: Der Server gibt Claudes Antwort als Stream
+// zurück, die Seite führt die Werkzeuge aus und schickt die Ergebnisse in der nächsten
+// Anfrage mit.
+
+import Anthropic from "@anthropic-ai/sdk";
+
+const MODELL = "claude-opus-5-5";
+const MAX_NACHRICHTEN = 80;      // danach beginnt die Seite ein neues Gespräch
+const MAX_BYTES = 400_000;       // Gesprächsverlauf inklusive Werkzeug-Ergebnissen
+
+const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+
+Regeln:
+- Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
+- Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
+- Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
+- Bleib beim Ortsbuch. Andere Aufgaben lehnst du freundlich ab.
+- Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.
+- Jede Nachricht des Menschen endet mit einer Zeile [Stand: ...]. Sie kommt von der Seite, nicht vom Menschen, und sagt dir, wie das Buch gerade aussieht.`;
+
+const WERKZEUGE = [
+  { name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+    input_schema: { type: "object", properties: { suchtext: { type: "string" }, thema: { type: "string" } } } },
+  { name: "ins_buch", description: "Legt Funde (ids) ins Buch.",
+    input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] } },
+  { name: "aus_buch", description: "Nimmt Funde (ids) aus dem Buch.",
+    input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] } },
+  { name: "buch_ansehen", description: "Zeigt alle Seiten des Buchs in Reihenfolge: key, Art, Seitenzahl, Überschrift, Text und die Funde darauf.",
+    input_schema: { type: "object", properties: {} } },
+  { name: "seite_text_setzen", description: "Setzt Überschrift und/oder Text einer Seite (key aus buch_ansehen). Für Seiten der Arten epoche, ueberlagerung, zeitleiste, bild, steckbrief, liste (nur Überschrift).",
+    input_schema: { type: "object", properties: { key: { type: "string" }, ueberschrift: { type: "string" }, text: { type: "string" } }, required: ["key"] } },
+  { name: "fund_text_setzen", description: "Ersetzt den Text eines Fundes im Buch durch eine eigene Formulierung (z. B. für KuLaDig-Texte oder kürzere Fassungen).",
+    input_schema: { type: "object", properties: { id: { type: "string" }, text: { type: "string" } }, required: ["id", "text"] } },
+  { name: "titel_setzen", description: "Setzt Untertitel des Buchs und/oder die Widmung auf Seite 2.",
+    input_schema: { type: "object", properties: { untertitel: { type: "string" }, widmung: { type: "string" } } } },
+  { name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
+    input_schema: { type: "object", properties: { thema: { type: "string" }, position: { type: "integer" } }, required: ["thema", "position"] } },
+  { name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Funde stöbern), buch (Seiten), paket.",
+    input_schema: { type: "object", properties: { ansicht: { type: "string", enum: ["kiste", "buch", "paket"] } }, required: ["ansicht"] } },
+];
+
+function kopfzeilen(env, herkunft) {
+  const erlaubt = (env.ERLAUBTE_SEITEN || "").split(",").map((s) => s.trim());
+  return {
+    "Access-Control-Allow-Origin": erlaubt.includes(herkunft) ? herkunft : erlaubt[0] || "",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Vary": "Origin",
+  };
+}
+
+function fehler(status, text, kopf) {
+  return new Response(JSON.stringify({ fehler: text }), { status, headers: { ...kopf, "Content-Type": "application/json" } });
+}
+
+// Grobe Prüfung des Verlaufs: nur user/assistant, Inhalt als Text oder Blöcke.
+function verlaufOk(nachrichten) {
+  if (!Array.isArray(nachrichten) || nachrichten.length === 0 || nachrichten.length > MAX_NACHRICHTEN) return false;
+  if (nachrichten.at(-1).role !== "user") return false;
+  return nachrichten.every((n) => n && (n.role === "user" || n.role === "assistant") && (typeof n.content === "string" || Array.isArray(n.content)));
+}
+
+export default {
+  async fetch(request, env) {
+    const herkunft = request.headers.get("Origin") || "";
+    const kopf = kopfzeilen(env, herkunft);
+    if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
+    if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
+    if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
+
+    const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
+    if (env.BEGRENZER) {
+      const { success } = await env.BEGRENZER.limit({ key: ip });
+      if (!success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+    }
+
+    const roh = await request.text();
+    if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
+    let daten;
+    try { daten = JSON.parse(roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+    if (!verlaufOk(daten.messages)) return fehler(400, "Ungültiger Gesprächsverlauf", kopf);
+
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    try {
+      const stream = client.beta.messages.stream({
+        model: MODELL,
+        max_tokens: 8000,
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",               // bei einer Ablehnung übernimmt automatisch ein anderes Modell
+        output_config: { effort: "low" },   // kurze Chat-Antworten, wenig Kosten
+        system: [{ type: "text", text: AUFTRAG, cache_control: { type: "ephemeral" } }],
+        tools: WERKZEUGE,
+        messages: daten.messages,
+      });
+      return new Response(stream.toReadableStream(), { headers: { ...kopf, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
+    } catch (e) {
+      return fehler(502, "Der Assistent ist gerade nicht erreichbar.", kopf);
+    }
+  },
+};
