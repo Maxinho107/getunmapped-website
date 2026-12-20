@@ -8,7 +8,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
-const MODELL = "claude-opus-5-5";
+const MODELL = "claude-haiku-5-5";  // günstigstes Modell (Max 20.12.2026)
 const MAX_NACHRICHTEN = 80;      // danach beginnt die Seite ein neues Gespräch
 const MAX_BYTES = 400_000;       // Gesprächsverlauf inklusive Werkzeug-Ergebnissen
 
@@ -91,10 +91,9 @@ export default {
       const stream = client.beta.messages.stream({
         model: MODELL,
         max_tokens: 8000,
-        betas: ["server-side-fallback-2026-07-01"],
-        fallbacks: "default",               // bei einer Ablehnung übernimmt automatisch ein anderes Modell
         output_config: { effort: "low" },   // kurze Chat-Antworten, wenig Kosten
         system: [{ type: "text", text: AUFTRAG, cache_control: { type: "ephemeral" } }],
+        cache_control: { type: "ephemeral" },  // Gesprächsverlauf zwischenspeichern: Wiederholtes kostet nur ein Zwanzigstel
         tools: WERKZEUGE,
         messages: daten.messages,
       });
