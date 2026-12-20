@@ -212,6 +212,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .at-steuer{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .at-steuer button{min-height:40px;padding:6px 14px;background:#f6f1e8;color:#2b2a26;border:1px solid #c2a68a}
 .at-steuer button:disabled{opacity:.45}
+.at-steuer .at-rund{width:40px;padding:0;font-size:20px;line-height:1}
 .at-steuer .at-hell{background:var(--gold);border-color:var(--gold);color:#fff}
 .at-info{font-size:13px;color:#e2dbd0;min-width:10em;text-align:center}
 .at-kiste{background:var(--bg);border-radius:10px;padding:4px 16px 18px;margin:8px 0 18px;box-shadow:0 18px 40px rgba(8,5,2,.5),0 0 0 1px rgba(0,0,0,.2)}
@@ -345,6 +346,7 @@ body.am-tisch.bestellen-an{}
     <div class="at-buehne" id="at-buehne"><div class="at-buch buchs" id="at-buch"></div></div>
     <div class="at-steuer">
       <button id="at-zurueck" aria-label="Zurückblättern">‹</button><span id="at-info" class="at-info"></span><button id="at-vor" aria-label="Weiterblättern">›</button>
+      <button id="at-undo" class="at-rund" aria-label="Rückgängig" title="Rückgängig (Strg+Z)" disabled>↶</button><button id="at-redo" class="at-rund" aria-label="Wiederholen" title="Wiederholen (Strg+Umschalt+Z)" disabled>↷</button>
       <button id="at-inhalt">Inhalt</button><button id="at-gross" class="at-hell">Als Buch ansehen</button>
     </div>
   </div>
@@ -438,7 +440,32 @@ const KEY = "ortsbuch-werkstatt-elsdorf";
 let D = null, filter = "Alle", ansicht = "kiste", offen = {};
 let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), poster: false, texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+// Rückgängig/Wiederholen: Stände des Buchs (ohne Chat) im Arbeitsspeicher.
+// Eine ganze KI-Antwort zählt als ein Schritt, schnelle Tipp-Änderungen werden zusammengefasst.
+const BUCH_FELDER = ["buch", "spaeter", "reihe", "texte", "fundtexte", "untertitel", "widmung", "format", "bindung", "einband", "poster"];
+const verlauf = {zurueck: [], vor: [], letzter: null, zeit: 0, ki: false, kiSchritt: false};
+const buchStand = () => JSON.stringify(Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]])));
+function verlaufMerken() {
+  const jetzt = buchStand();
+  if (verlauf.letzter === null) { verlauf.letzter = jetzt; return; }
+  if (jetzt === verlauf.letzter) return;
+  const zusammen = verlauf.ki ? verlauf.kiSchritt : Date.now() - verlauf.zeit < 700;
+  if (!zusammen) { verlauf.zurueck.push(verlauf.letzter); if (verlauf.zurueck.length > 60) verlauf.zurueck.shift(); }
+  if (verlauf.ki) verlauf.kiSchritt = true;
+  verlauf.vor = []; verlauf.letzter = jetzt; verlauf.zeit = Date.now();
+}
+function verlaufGehen(richtung) {
+  const von = richtung < 0 ? verlauf.zurueck : verlauf.vor, nach = richtung < 0 ? verlauf.vor : verlauf.zurueck;
+  if (!von.length) return;
+  nach.push(verlauf.letzter);
+  const stand = von.pop();
+  for (const k of BUCH_FELDER) delete st[k];
+  Object.assign(st, JSON.parse(stand));
+  verlauf.letzter = stand; verlauf.zeit = 0;
+  formatSetzen(); alles();
+  if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
+}
+const sichern = () => { verlaufMerken(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 
 // Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
@@ -853,7 +880,7 @@ async function senden(schnell, label) {
   $("chat-eingabe").value = "";
   st.chat.push({role: "user", content: label || frage}); sichern(); zeigeChat();
   const zeile = document.createElement("div"); zeile.className = "msg ki denkt"; zeile.textContent = "Denkt nach …"; $("chat-liste").append(zeile);
-  laeuft = new AbortController(); $("chat-senden").disabled = true;
+  laeuft = new AbortController(); $("chat-senden").disabled = true; verlauf.ki = true; verlauf.kiSchritt = false;
   try {
     st.chat.push({role: "assistant", content: sample ? await ueberClaude(zeile) : await ueberServer(frage, zeile)});
   } catch (e) {
@@ -861,7 +888,7 @@ async function senden(schnell, label) {
     st.chat.push({role: "assistant", content: t});
   }
   st.chat = st.chat.slice(-30);
-  laeuft = null; $("chat-senden").disabled = false; sichern(); zeigeChat(); zeigeKnoepfe();
+  laeuft = null; $("chat-senden").disabled = false; sichern(); verlauf.ki = false; zeigeChat(); zeigeKnoepfe();
   if (offeneSeite) oeffneSeite(offeneSeite);
 }
 
@@ -1096,6 +1123,7 @@ function alles() {
   if (ansicht === "bestellen") zeigeBestellen();
   if (!$("inhalt").hidden) zeigeInhalt();
   leiste(); sichern();
+  $("at-undo").disabled = !verlauf.zurueck.length; $("at-redo").disabled = !verlauf.vor.length;
 }
 
 function geh(v) { ansicht = v; alles(); scrollTo({top: 0}); }
@@ -1148,6 +1176,8 @@ document.addEventListener("click", e => {
   if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
   if (b.id === "be-ansehen") { buehneAuf(); return; }
   if (b.id === "be-kasse") { $("be-poster-pdf").hidden = !st.poster; $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+  if (b.id === "at-undo") { verlaufGehen(-1); return; }
+  if (b.id === "at-redo") { verlaufGehen(1); return; }
   if (b.id === "be-pdf") { druckenPdf(b); return; }
   if (b.id === "be-poster-pdf") { posterPdf(b); return; }
   if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
@@ -1175,6 +1205,8 @@ document.addEventListener("change", e => {
   alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
 });
 document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); verlaufGehen(e.shiftKey ? 1 : -1); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); verlaufGehen(1); return; }
   if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
   if (!$("buehne").hidden && e.key === "ArrowRight") blaettern(1);
