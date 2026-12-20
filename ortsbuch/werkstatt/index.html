@@ -270,13 +270,37 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .seite.fluss .kurve{flex:1 1 0;min-height:0;max-height:28%;width:100%;margin-top:6%}
 .seite .nl{flex:1;border-bottom:1px solid #e6ddcc}
 .messbox{width:392px;height:calc(400px*var(--r)*.95)}
+
+/* Bestellen und Inhalt */
+body.am-tisch.bestellen-an{}
+.be-wahl{gap:10px}
+.be-zettel h2{font-size:22px;margin:18px 0 8px}
+.be-tab{font-size:16.5px}
+.be-kap{margin:0;padding-left:22px;font-size:16.5px}
+.be-kap li{display:flex;justify-content:space-between;gap:10px;align-items:center;border-bottom:1px solid var(--linie)}
+.be-kap li::marker{color:var(--hell)}
+.in-sprung{border:0;padding:4px 0;text-align:left;font:16.5px "EB Garamond",Georgia,serif;color:var(--ink);min-height:34px;background:none}
+.in-sprung:hover{color:var(--gold-tief)}
+.be-kap span,.in-zeile span{font:12.5px "Public Sans",sans-serif;color:var(--hell);white-space:nowrap}
+.be-warn{background:light-dark(#fbf1dc,#3a2f1c);border:1px solid var(--gold);border-radius:8px;padding:10px 12px;margin:14px 0 0;font:13.5px/1.45 "Public Sans",sans-serif}
+.be-warn button{margin-top:8px;min-height:34px;padding:4px 10px;font-size:13px}
+.be-kasse{width:100%;min-height:48px;margin-top:6px;background:var(--gold);border-color:var(--gold);color:#fff;font-size:15px}
+.be-kasse:disabled{opacity:.45;cursor:default}
+.inhalt-in{width:min(100%,560px)}
+.inhalt-tipp{margin:10px 14px 4px}
+.inhalt{padding:4px 14px 6px}
+.in-zeile{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--linie);padding:2px 0}
+.in-zeile .in-sprung{flex:1}
+.in-zeile button:not(.in-sprung){min-height:34px;width:36px;padding:0}
+.at-steuer .bu-wahl button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid #fffdf8;box-shadow:0 0 0 1px #b6a88c;background:var(--ein);background-size:cover;background-position:center}
+.at-steuer .bu-wahl button.an{box-shadow:0 0 0 3px #e8c77a}
 </style>
 </head>
 <body>
 <header class="kopf">
   <span class="marke">Unmapped <span class="lang">· Ortsbuch-Werkstatt</span></span>
   <nav class="schritte" aria-label="Schritte">
-    <button id="s-kiste" class="an">Stöbern</button><button id="s-buch">Buch</button><button id="s-paket">Paket</button>
+    <button id="s-kiste" class="an">1 · Gestalten</button><button id="s-bestellen">2 · Bestellen</button>
   </nav>
 </header>
 
@@ -286,7 +310,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
     <div class="at-buehne" id="at-buehne"><div class="at-buch buchs" id="at-buch"></div></div>
     <div class="at-steuer">
       <button id="at-zurueck" aria-label="Zurückblättern">‹</button><span id="at-info" class="at-info"></span><button id="at-vor" aria-label="Weiterblättern">›</button>
-      <button id="at-gross" class="at-hell">Als Buch ansehen</button>
+      <button id="at-inhalt">Inhalt</button><button id="at-gross" class="at-hell">Als Buch ansehen</button>
     </div>
   </div>
   <div class="at-kiste">
@@ -297,23 +321,35 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
   </div>
 </section>
 
-<section id="v-buch" hidden>
-  <main>
-    <div class="ki"><div class="punkt">KI</div><div class="blase"><p id="ki-buch"></p><div class="vorschlaege" id="ki-buch-vor"></div></div></div>
-    <div id="seiten"></div>
-  </main>
-</section>
 
-<section id="v-paket" hidden>
-  <main>
-    <h2>Wähle dein Paket</h2>
-    <p id="paket-text"></p>
+<section id="v-bestellen" class="atelier bestellen" hidden>
+  <div class="at-tisch">
+    <div class="at-ort"><h1>Dein Ortsbuch</h1><p>Elsdorf · prüf alles noch einmal, dann geht es zur Kasse.</p></div>
+    <div class="at-buehne"><div class="at-buch buchs zu" id="be-buch"></div></div>
+    <div class="at-steuer be-wahl">
+      <span class="bu-wahl" id="be-einband" aria-label="Einband wählen"></span>
+      <span class="bu-form"><select id="be-format" aria-label="Format"></select><select id="be-bindung" aria-label="Bindung"></select></span>
+      <button id="be-ansehen">Als Buch ansehen</button>
+    </div>
+  </div>
+  <div class="at-kiste be-zettel">
+    <div class="at-kiste-kopf"><b>Deine Bestellung</b><span>Zusammenfassung</span></div>
+    <div id="be-zusammen"></div>
+    <div id="be-offen"></div>
+    <h2>Paket wählen</h2>
     <div class="pakete" id="pakete"></div>
-    <div class="paket-form"><label>Format<select id="p-format"></select></label><label>Bindung<select id="p-bindung"></select></label><span>Nur für die Darstellung. Die Dateien passen wir an dein Format an, binden lässt du bei einer Druckerei deiner Wahl.</span></div>
-    <p class="hinweis">Prototyp: Hier kann noch nichts gekauft werden. Preise stehen noch nicht fest.</p>
+    <p class="hinweis">Format und Bindung sind nur für die Darstellung. Du bekommst druckfertige Dateien in deinem Format und lässt sie bei einer Druckerei deiner Wahl drucken und binden.</p>
+    <button id="be-kasse" class="be-kasse">Zur Kasse</button>
     <p class="hinweis" id="paket-wahl"></p>
-  </main>
+  </div>
 </section>
+<div id="inhalt" class="gross" hidden role="dialog" aria-label="Inhalt des Buchs">
+  <div class="gross-in inhalt-in">
+    <div class="chat-kopf"><b>Inhalt</b><button class="leise" id="inhalt-zu" aria-label="Schließen">×</button></div>
+    <p class="hinweis inhalt-tipp">Tipp auf ein Kapitel, um es aufzuschlagen. Mit den Pfeilen änderst du die Reihenfolge, mit × nimmst du ein Kapitel heraus.</p>
+    <div id="inhalt-liste" class="inhalt"></div>
+  </div>
+</div>
 
 <button id="ki-knopf" class="ki-knopf" hidden aria-label="KI-Assistent öffnen">KI</button>
 
@@ -326,7 +362,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 </div>
 
 <div id="buehne" class="buehne" hidden role="dialog" aria-label="Dein Buch ansehen">
-  <div class="bu-kopf"><b>Dein Ortsbuch</b><span><button id="bu-bearbeiten">Seite bearbeiten</button> <button id="bu-zu" aria-label="Schließen">×</button></span></div>
+  <div class="bu-kopf"><b>Dein Ortsbuch</b><span><button id="bu-bearbeiten">Seite bearbeiten</button> <button id="bu-bestellen">Bestellen</button> <button id="bu-zu" aria-label="Schließen">×</button></span></div>
   <div class="bu-tisch" id="bu-tisch"><div class="bu-kamera" id="bu-kamera"><div class="bu-buch" id="bu-buch"></div></div></div>
   <p class="bu-tipp">Tipp: Halte dein Handy quer, dann wird das Buch größer.</p>
   <div class="bu-fuss">
@@ -342,11 +378,11 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
     <div class="chat-kopf"><b id="gross-kopf">Seite</b><button class="leise" id="gross-zu" aria-label="Schließen">×</button></div>
     <div id="gross-seiten" class="gross-seiten"></div>
     <div id="gross-form" class="gross-form"></div>
-    <div class="knoepfe"><button id="gross-speichern">Speichern</button><button class="leise" id="gross-ki">KI schreibt die Texte</button></div>
+    <div class="knoepfe"><button id="gross-speichern">Speichern</button><button class="leise" id="gross-ki">KI schreibt die Texte</button><button class="leise" id="gross-weg">Seite entfernen</button></div>
   </div>
 </div>
 
-<div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Weiter stöbern</button> <button id="weiter">Buch ansehen</button></span></div></div>
+<div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Zurück zum Gestalten</button> <button id="weiter">Buch ansehen</button></span></div></div>
 
 <script>
 {
@@ -362,7 +398,7 @@ const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } c
 window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 
 const PAKETE = [
-  {id: "buch", name: "Ortsbuch", teile: ["Druckfertiges PDF, 21 × 21 cm", "Alle Seiten aus deiner Auswahl", "Quellenseite mit allen Lizenzen"]},
+  {id: "buch", name: "Ortsbuch", teile: ["Druckfertiges PDF in deinem Format", "Alle Seiten aus deiner Auswahl", "Quellenseite mit allen Lizenzen"]},
   {id: "poster", name: "Ortsbuch + Poster", teile: ["Alles aus dem Ortsbuch", "Zeitreise-Poster A2 mit deinen Karten", "Druckfertig für jede Druckerei"]},
   {id: "geschenk", name: "Geschenkpaket", teile: ["Ortsbuch und Poster", "Einband für ein Hohlbuch", "Persönliche Widmung auf Seite 2"]}
 ];
@@ -498,8 +534,8 @@ function formatSetzen() {
 }
 function formWahl() {
   const o = (liste, an) => liste.map(x => `<option value="${x.id}"${x.id === an ? " selected" : ""}>${esc(x.name)}</option>`).join("");
-  for (const id of ["bu-format", "p-format"]) $(id).innerHTML = o(FORMATE, format().id);
-  for (const id of ["bu-bindung", "p-bindung"]) $(id).innerHTML = o(BINDUNGEN, bindung().id);
+  for (const id of ["bu-format", "be-format"]) $(id).innerHTML = o(FORMATE, format().id);
+  for (const id of ["bu-bindung", "be-bindung"]) $(id).innerHTML = o(BINDUNGEN, bindung().id);
 }
 function ringe() { return st.bindung === "ring" ? `<div class="ringe">${"<span></span>".repeat(14)}</div>` : ""; }
 
@@ -579,23 +615,6 @@ function mini(s) {
   return teile.map((h, i) => `<div class="klick" data-seite="${esc(s.key)}" role="button" tabindex="0" aria-label="Seite ${s.nr + i} öffnen">${h}${i === teile.length - 1 ? weg : ""}</div>`).join("");
 }
 
-function zeigeBuch() {
-  const teile = seitenBauen(), s = seitenZaehlen(), n = st.buch.length;
-  $("ki-buch").textContent = n ? `So sieht dein Buch gerade aus: ${s} Seiten aus ${n} Funden. Tipp auf eine Seite, um sie groß zu sehen und zu bearbeiten. Mit den Pfeilen verschiebst du ganze Themen, mit × nimmst du Seiten heraus. Oder sag mir einfach unten, was ich ändern soll.` : "Dein Buch ist noch leer. Leg in der Fundkiste ein paar Funde ins Buch oder sag mir, worum es in deinem Buch gehen soll.";
-  $("ki-buch-vor").innerHTML = n ? `<button id="als-buch">Als Buch ansehen</button><button data-frag="Schreib die Texte auf den Kartenseiten passend für Elsdorf neu.">Texte für Elsdorf schreiben</button><button data-frag="Was fehlt meinem Buch noch?">Was fehlt noch?</button><button data-ansicht="paket">Weiter zum Paket</button>` : `<button data-frag="Stell mir ein Buch über das verschwundene Elsdorf zusammen.">Stell mir ein Buch zusammen</button><button data-ansicht="kiste">Zur Fundkiste</button>`;
-  alleSeiten();
-  const kopf = teile.filter(t => !t.seiten && (t.art === "titel" || t.art === "widmung"));
-  const fuss = teile.filter(t => !t.seiten && !(t.art === "titel" || t.art === "widmung"));
-  const blocks = teile.filter(t => t.seiten);
-  let html = `<h2>Anfang</h2><div class="seiten">${kopf.map(mini).join("")}</div>`;
-  blocks.forEach((b, i) => {
-    const c = b.seiten.reduce((a, x) => a + x.n, 0);
-    html += `<div class="gruppe"><h2>${esc(b.thema)}<span>${c} ${c === 1 ? "Seite" : "Seiten"}</span></h2><button class="leise" data-hoch="${esc(b.thema)}" aria-label="Thema nach vorne" ${i === 0 ? "disabled" : ""}>↑</button><button class="leise" data-runter="${esc(b.thema)}" aria-label="Thema nach hinten" ${i === blocks.length - 1 ? "disabled" : ""}>↓</button></div>`;
-    html += `<div class="seiten">${b.seiten.map(mini).join("")}</div>`;
-  });
-  html += `<h2>Schluss</h2><div class="seiten">${fuss.map(mini).join("")}</div>`;
-  $("seiten").innerHTML = html;
-}
 
 // --- Großansicht und Bearbeiten ---
 let offeneSeite = null;
@@ -691,8 +710,8 @@ const WERKZEUGE = [
   {name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
    inputSchema: {type: "object", properties: {thema: {type: "string"}, position: {type: "integer"}}, required: ["thema", "position"]},
    execute: ({thema, position}) => { if (!st.reihe.includes(thema)) throw new Error("Unbekanntes Thema"); const aktiv = st.reihe.filter(x => D.funde.some(f => f.thema === x && st.buch.includes(f.id)) && x !== thema); aktiv.splice(Math.max(0, Math.min(position, aktiv.length)), 0, thema); st.reihe = [...aktiv, ...st.reihe.filter(x => !aktiv.includes(x))]; alles(); return "ok"; }},
-  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Funde stöbern), buch (Seiten), paket.",
-   inputSchema: {type: "object", properties: {ansicht: {type: "string", enum: ["kiste", "buch", "paket"]}}, required: ["ansicht"]},
+  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Paket, Kasse).",
+   inputSchema: {type: "object", properties: {ansicht: {type: "string", enum: ["kiste", "bestellen"]}}, required: ["ansicht"]},
    execute: ({ansicht: a}) => { geh(a); return "ok"; }}
 ];
 
@@ -892,28 +911,63 @@ function fliegen(von, id) {
   ], {duration: 720, easing: "cubic-bezier(.45,.05,.3,1)"}).onfinish = () => { el.remove(); if (ziel.id === "zahl") ziel.animate([{transform: "scale(1)"}, {transform: "scale(1.12)", color: "#e8c77a"}, {transform: "scale(1)"}], {duration: 450}); };
 }
 
-function zeigePaket() {
+function zeigeBestellen() {
   formWahl();
-  const s = seitenZaehlen();
-  $("paket-text").textContent = st.buch.length ? `Dein Ortsbuch Elsdorf hat ${s} Seiten aus ${st.buch.length} Funden. Du bekommst druckfertige Dateien und kannst sie bei jeder Druckerei drucken lassen.` : "Leg zuerst ein paar Funde ins Buch.";
+  const el = $("be-buch");
+  el.className = "at-buch buchs zu bind-" + bindung().id;
+  el.innerHTML = ringe() + `<div class="at-s at-rechts" data-tisch="zu">${einbandHtml(false)}</div>`;
+  $("be-einband").innerHTML = EINBAENDE.map(e => `<button data-einband="${e.id}" class="${e.id === einband().id ? "an" : ""}" style="--ein:${e.art === "bild" ? `url('${e.bild}')` : e.farbe}" title="${esc(e.name)}" aria-label="Einband ${esc(e.name)}"></button>`).join("");
+  const n = st.buch.length, s = seitenZaehlen(), seiten = alleSeiten();
+    const nrv = Object.fromEntries(seiten.map(x => [x.key, x]));
+  const kap = seitenBauen().filter(x => x.seiten).map(b => { const a = nrv[b.seiten[0].key].nr, l = nrv[b.seiten.at(-1).key], z = l.nr + l.n - 1; return `<li><button class="leise in-sprung" data-sprung="${esc(b.seiten[0].key)}">${esc(b.thema)}</button><span>S. ${a === z ? a : a + "–" + z}</span></li>`; }).join("");
+  $("be-zusammen").innerHTML = n ? `<table class="be-tab">
+<tr><th>Ort</th><td>Elsdorf · ${esc(st.untertitel)}</td></tr>
+<tr><th>Umfang</th><td>${s} Seiten aus ${n} ${n === 1 ? "Fund" : "Funden"}</td></tr>
+<tr><th>Format</th><td>${esc(format().name)}</td></tr>
+<tr><th>Bindung</th><td>${esc(bindung().name)}</td></tr>
+<tr><th>Einband</th><td>${esc(einband().name)}</td></tr>
+<tr><th>Widmung</th><td><i>${esc(st.widmung)}</i></td></tr></table>
+<h2>Kapitel</h2><ol class="be-kap">${kap}</ol>` : `<p class="leer">Dein Buch ist noch leer. Geh zurück zum Gestalten und leg Funde hinein.</p>`;
+  const offen = seiten.filter(x => x.funde && x.funde.some(offenerText));
+  $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : "";
   $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
   const p = PAKETE.find(x => x.id === st.paket);
-  $("paket-wahl").textContent = p ? `Gewählt: ${p.name}. Im fertigen Produkt ginge es hier zur Kasse.` : "";
+  $("be-kasse").disabled = !n || !p || offen.length > 0;
+  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : !p ? "Wähl ein Paket, dann geht es zur Kasse." : `Gewählt: ${p.name}. Prototyp: Die Kasse kommt mit dem Shop, Preise stehen noch nicht fest.`;
+}
+
+// Inhaltsverzeichnis im Atelier: Kapitel aufschlagen, verschieben, herausnehmen
+function zeigeInhalt() {
+  const bloecke = seitenBauen().filter(x => x.seiten), nrv = Object.fromEntries(alleSeiten().map(x => [x.key, x]));
+  $("inhalt-liste").innerHTML = bloecke.length ? bloecke.map((b, i) => {
+    const a = nrv[b.seiten[0].key].nr, l = nrv[b.seiten.at(-1).key], z = l.nr + l.n - 1, ids = b.seiten.flatMap(x => (x.funde || []).map(f => f.id));
+    return `<div class="in-zeile"><button class="leise in-sprung" data-sprung="${esc(b.seiten[0].key)}">${esc(b.thema)}</button><span>S. ${a === z ? a : a + "–" + z}</span><button class="leise" data-hoch="${esc(b.thema)}" aria-label="Kapitel nach vorne" ${i ? "" : "disabled"}>↑</button><button class="leise" data-runter="${esc(b.thema)}" aria-label="Kapitel nach hinten" ${i < bloecke.length - 1 ? "" : "disabled"}>↓</button><button class="leise" data-weg="${esc([...new Set(ids)].join(","))}" aria-label="Kapitel herausnehmen">×</button></div>`;
+  }).join("") : `<p class="leer">Noch keine Kapitel. Leg Funde ins Buch.</p>`;
+}
+function springe(key) {
+  $("inhalt").hidden = true;
+  if (ansicht !== "kiste") geh("kiste");
+  tischbuch();
+  const i = tb.flaechen.findIndex(x => x.key === key);
+  if (i >= 0) { tb.spread = Math.floor(i / 2); tischbuch(); }
+  $("at-buch").scrollIntoView({behavior: "smooth", block: "center"});
 }
 
 function leiste() {
   const n = st.buch.length, s = seitenZaehlen();
   $("zahl").textContent = n ? `${n} ${n === 1 ? "Fund" : "Funde"} · ${s} Seiten` : "Noch nichts im Buch";
   $("zurueck").hidden = ansicht === "kiste";
-  $("weiter").textContent = ansicht === "kiste" ? "Buch ansehen" : ansicht === "buch" ? "Zum Paket" : "Zum Buch";
+  $("weiter").hidden = ansicht !== "kiste";
+  $("weiter").textContent = "Weiter zur Bestellung";
 }
 
 function alles() {
-  for (const v of ["kiste", "buch", "paket"]) { $("v-" + v).hidden = ansicht !== v; $("s-" + v).classList.toggle("an", ansicht === v); }
-  document.body.classList.toggle("am-tisch", ansicht === "kiste");
+  if (ansicht === "buch") ansicht = "kiste"; if (ansicht === "paket") ansicht = "bestellen";
+  for (const v of ["kiste", "bestellen"]) { $("v-" + v).hidden = ansicht !== v; $("s-" + v).classList.toggle("an", ansicht === v); }
+  document.body.classList.toggle("am-tisch", true);
   if (ansicht === "kiste") { zeigeKiste(); zeigeKi(); if (!alles.ohneBuch) tischbuch(); }
-  if (ansicht === "buch") zeigeBuch();
-  if (ansicht === "paket") zeigePaket();
+  if (ansicht === "bestellen") zeigeBestellen();
+  if (!$("inhalt").hidden) zeigeInhalt();
   leiste(); sichern();
 }
 
@@ -956,24 +1010,31 @@ document.addEventListener("click", e => {
   if (b.id === "bu-zu") { $("buehne").hidden = true; return; }
   if (b.id === "bu-vor") { blaettern(1); return; }
   if (b.id === "bu-zurueck") { blaettern(-1); return; }
-  if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; geh("buch"); oeffneSeite(bu.key); } return; }
+  if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; oeffneSeite(bu.key); } return; }
+  if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
+  if (b.id === "be-ansehen") { buehneAuf(); return; }
+  if (b.id === "be-kasse") { $("paket-wahl").textContent = "Prototyp: Hier ginge es zur Kasse. Der Shop folgt."; return; }
+  if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
+  if (b.id === "inhalt-zu") { $("inhalt").hidden = true; return; }
+  if (b.dataset.sprung) { if (b.dataset.bearbeiten) oeffneSeite(b.dataset.sprung); else springe(b.dataset.sprung); return; }
+  if (b.id === "gross-weg") { const s0 = alleSeiten().find(x => x.key === offeneSeite); if (s0?.funde) { const ids = s0.funde.map(f => f.id); st.buch = st.buch.filter(x => !ids.includes(x)); schliesseSeite(); alles(); } return; }
   if (b.dataset.buansicht) { bu.ansicht = +b.dataset.buansicht; buehneZeigen(); return; }
-  if (b.dataset.einband) { st.einband = b.dataset.einband; sichern(); buehneBauen(); return; }
+  if (b.dataset.einband) { st.einband = b.dataset.einband; sichern(); if (!$("buehne").hidden) buehneBauen(); alles(); return; }
   if (b.id === "als-buch" || b.id === "at-gross") { buehneAuf(); return; }
   if (b.id === "at-vor") { tischBlaettern(1); return; }
   if (b.id === "at-zurueck") { tischBlaettern(-1); return; }
   if (b.id === "chat-neu") { st.chat = []; st.api = []; sichern(); zeigeChat(); return; }
   if (b.dataset.paket) { st.paket = st.paket === b.dataset.paket ? "" : b.dataset.paket; alles(); return; }
   if (b.dataset.ansicht) { geh(b.dataset.ansicht); return; }
-  if (b.id === "weiter") { geh(ansicht === "kiste" ? "buch" : ansicht === "buch" ? "paket" : "buch"); return; }
+  if (b.id === "weiter") { geh("bestellen"); return; }
   if (b.id === "zurueck") { geh("kiste"); return; }
   if (b.id.startsWith("s-")) { geh(b.id.slice(2)); return; }
 });
 
 document.addEventListener("change", e => {
   const id = e.target.id;
-  if (id === "bu-format" || id === "p-format") { st.format = e.target.value; formatSetzen(); }
-  else if (id === "bu-bindung" || id === "p-bindung") st.bindung = e.target.value;
+  if (id === "bu-format" || id === "be-format") { st.format = e.target.value; formatSetzen(); }
+  else if (id === "bu-bindung" || id === "be-bindung") st.bindung = e.target.value;
   else return;
   alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
 });
@@ -982,6 +1043,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
   if (!$("buehne").hidden && e.key === "ArrowRight") blaettern(1);
   if (!$("buehne").hidden && e.key === "ArrowLeft") blaettern(-1);
+  if (e.key === "Escape" && !$("inhalt").hidden) { $("inhalt").hidden = true; return; }
   if (e.key === "Escape") { if (!$("buehne").hidden) { $("buehne").hidden = true; return; } schliesseSeite(); $("chat").hidden = true; }
 });
 if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine Nachrichten gehen zur Antwort an die KI Claude (Anthropic). <a href="../../datenschutz.html" target="_blank">Datenschutz</a>'; }
