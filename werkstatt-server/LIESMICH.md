@@ -40,3 +40,10 @@ und jeder Text nur einmal neu formuliert wird.
 1. Cloudflare-Dashboard → Storage & Databases → KV → Create, Name `ortsbuch-funde`.
 2. Die angezeigte id in `wrangler.toml` beim auskommentierten Block `[[kv_namespaces]]` eintragen
    (Binding `FUNDE`) und die Zeilen einkommentieren. Ohne KV läuft alles, nur ohne Zwischenspeicher.
+
+## Sonderseiten per KI
+
+Für live recherchierte Orte erzeugt `{sonderseiten: {ort, funde}}` (`src/sonderseiten.js`) Zeittafel, Straßennamen und Kuriositäten.
+Claude ordnet nur die nummerierten Funde der Recherche und nennt je Eintrag die Belege. Danach prüft der Code ohne KI:
+Belegnummern müssen existieren, und jede Zahl (Jahr, Maß) muss in einem belegten Fund stehen, sonst wird der Eintrag verworfen.
+Die Seite (`ortsbuch/werkstatt/sonderseiten.js`) macht daraus Funde mit Quelle und Link der Belege. Es werden nur öffentliche Funde gesendet, nichts über den Nutzer.

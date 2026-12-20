@@ -463,6 +463,7 @@ body.am-tisch.bestellen-an{}
 <div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Zurück zum Gestalten</button> <button id="weiter">Buch ansehen</button></span></div></div>
 
 <script src="recherche.js"></script>
+<script src="sonderseiten.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -473,7 +474,7 @@ const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zei
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 1; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 2; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -1347,6 +1348,7 @@ async function liveSammeln() {
     $("sa-balken").style.width = Math.round((i + 1) / (SCHRITTE.length + 1) * 100) + "%";
   });
   $("sa-balken").style.width = "100%";
+  await Sonderseiten.ergaenzen(daten, SERVER);
   try { localStorage.setItem(ablage, JSON.stringify({stand: RECHERCHE_STAND, daten})); } catch { /* voll: dann beim nächsten Mal neu */ }
   document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
   return daten;
