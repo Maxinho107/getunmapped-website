@@ -125,6 +125,8 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .msg.ich{background:var(--ink);color:var(--bg);align-self:flex-end;border-top-right-radius:3px}
 .msg.denkt{color:var(--hell)}
 .chat .hinweis{margin:0 14px}
+.chat-knoepfe{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
+.chat-knoepfe button{flex:none;min-height:34px;padding:4px 12px;border-radius:17px;font-size:13px;white-space:nowrap}
 .chat-fuss{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--linie)}
 textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid var(--linie);border-radius:6px;padding:8px 10px;background:var(--bg);color:var(--ink)}
 .chat-fuss textarea{resize:none}
@@ -143,6 +145,45 @@ textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid
 .schritte button{white-space:nowrap}
 @media(max-width:520px){.lang{display:none}#zurueck{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* Bühne: das Buch als 3D-Objekt */
+.buehne{position:fixed;inset:0;z-index:45;background:radial-gradient(ellipse at 50% 40%,rgba(255,214,150,.16) 0%,rgba(255,214,150,0) 55%,rgba(10,7,4,.45) 100%),url("img/holz.jpg") center/cover #3d3024;display:flex;flex-direction:column;font-family:"Public Sans",sans-serif;color:#f6f1e8}
+.bu-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px}
+.bu-kopf b{font:600 15px "Public Sans",sans-serif}
+.bu-kopf button,.bu-fuss button{min-height:40px;padding:6px 14px;background:#f6f1e8;color:#2b2a26;border:1px solid #c2a68a}
+.bu-fuss button:disabled{opacity:.45}
+.bu-tisch{flex:1;display:grid;place-items:center;perspective:2200px;overflow:hidden;touch-action:pan-y;user-select:none}
+.bu-kamera{transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.bu-buch{--pw:min(40vw,60vh);position:relative;width:calc(var(--pw)*2);height:var(--pw);transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
+.bu-schatten{position:absolute;left:50%;top:6%;width:50%;height:94%;background:rgba(8,5,2,.6);filter:blur(18px);transform:translateZ(-2px);transition:left .6s,width .6s}
+.bu-blatt{position:absolute;left:50%;top:0;width:50%;height:100%;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.4,.1,.2,1);cursor:pointer}
+.bu-blatt>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.bu-blatt>.hinten{transform:rotateY(180deg)}
+.bu-blatt .seite{width:100%;height:100%;border-radius:0 2px 2px 0;box-shadow:inset 10px 0 18px -10px rgba(0,0,0,.25);font-size:calc(var(--pw)*.034)}
+.bu-blatt>.hinten .seite{border-radius:2px 0 0 2px;box-shadow:inset -10px 0 18px -10px rgba(0,0,0,.25)}
+.bu-blatt .seite .t{font-size:2em}.bu-blatt .seite .k{font-size:.7em}.bu-blatt .seite .nr{font-size:.75em}.bu-blatt .seite .plak{font-size:.8em}.bu-blatt .seite .tab div{font-size:.85em}.bu-blatt .seite .marke-t .t{font-size:2.6em}.bu-blatt .seite .warn{display:none}
+.bu-leer{background:#fbf7ef}
+.bu-vorsatz{background:var(--vorsatz,#e9dfcb)}
+.einband{position:absolute;inset:0;border-radius:2px 5px 5px 2px;display:grid;place-items:center;text-align:center;color:#e8c77a;background:var(--ein,#1f2f45);background-size:cover;background-position:center;box-shadow:inset 6px 0 10px -4px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.25)}
+.einband.leinen::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px);pointer-events:none}
+.einband .titel{font:500 calc(var(--pw)*.11) "EB Garamond",Georgia,serif;letter-spacing:.02em;line-height:1}
+.einband .unter{font:italic calc(var(--pw)*.045) "EB Garamond",Georgia,serif;margin-top:.5em;opacity:.9}
+.einband .linie{width:30%;height:1px;background:currentColor;margin:1.2em auto;opacity:.6}
+.einband .klein{font:600 calc(var(--pw)*.026) "Public Sans",sans-serif;letter-spacing:.18em;text-transform:uppercase;opacity:.85}
+.einband.bild .schild{background:#fbf7efee;color:#2b2a26;padding:7% 9%;width:72%}
+.einband.hell{color:#5a3f12}
+.bu-fuss{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:8px 14px 14px}
+.bu-fuss .an{background:#795c3f;color:#fff;border-color:#c2a68a}
+.bu-wahl{display:flex;gap:8px;align-items:center}
+.bu-wahl button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid #fffdf8;box-shadow:0 0 0 1px #b6a88c;background:var(--ein);background-size:cover;background-position:center}
+.bu-fuss .bu-wahl button.an{background:var(--ein);background-size:cover;background-position:center;box-shadow:0 0 0 3px #e8c77a}
+.bu-blatt .seite{font-family:"EB Garamond",Georgia,serif}
+.bu-blatt.innen{top:1.2%;height:97.6%;width:49.2%}
+.bu-tipp{display:none;font-size:12.5px;color:#e2dbd0;text-align:center;margin:0 14px}
+@media (max-width:640px) and (orientation:portrait){.bu-tipp{display:block}}
+.bu-info{font-size:13px;color:#e2dbd0;min-width:9em;text-align:center}
+@media (max-width:640px){.bu-buch{--pw:46vw}.bu-fuss{gap:6px}.bu-fuss button{padding:6px 10px}}
+@media (prefers-reduced-motion:reduce){.bu-kamera,.bu-buch,.bu-blatt,.bu-schatten{transition:none}}
 </style>
 </head>
 <body>
@@ -188,7 +229,19 @@ textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid
   <div class="chat-kopf"><b>Dein Gestaltungs-Assistent</b><span><button class="leise" id="chat-neu">Neu</button> <button class="leise" id="chat-zu" aria-label="Schließen">×</button></span></div>
   <div id="chat-liste" class="chat-liste" aria-live="polite"></div>
   <p id="chat-status" class="hinweis"></p>
+  <div id="chat-knoepfe" class="chat-knoepfe" aria-label="Schnellfragen"></div>
   <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle Luftbilder von 1937 ins Buch"></textarea><button id="chat-senden">Senden</button></div>
+</div>
+
+<div id="buehne" class="buehne" hidden role="dialog" aria-label="Dein Buch ansehen">
+  <div class="bu-kopf"><b>Dein Ortsbuch</b><span><button id="bu-bearbeiten">Seite bearbeiten</button> <button id="bu-zu" aria-label="Schließen">×</button></span></div>
+  <div class="bu-tisch" id="bu-tisch"><div class="bu-kamera" id="bu-kamera"><div class="bu-buch" id="bu-buch"></div></div></div>
+  <p class="bu-tipp">Tipp: Halte dein Handy quer, dann wird das Buch größer.</p>
+  <div class="bu-fuss">
+    <button id="bu-zurueck" aria-label="Zurückblättern">‹</button><span class="bu-info" id="bu-info"></span><button id="bu-vor" aria-label="Weiterblättern">›</button>
+    <span id="bu-ansichten"></span>
+    <span class="bu-wahl" id="bu-wahl" aria-label="Einband wählen"></span>
+  </div>
 </div>
 
 <div id="gross" class="gross" hidden role="dialog" aria-label="Seite bearbeiten">
@@ -379,7 +432,7 @@ function mini(s) {
 function zeigeBuch() {
   const teile = seitenBauen(), s = seitenZaehlen(), n = st.buch.length;
   $("ki-buch").textContent = n ? `So sieht dein Buch gerade aus: ${s} Seiten aus ${n} Funden. Tipp auf eine Seite, um sie groß zu sehen und zu bearbeiten. Mit den Pfeilen verschiebst du ganze Themen, mit × nimmst du Seiten heraus. Oder sag mir einfach unten, was ich ändern soll.` : "Dein Buch ist noch leer. Leg in der Fundkiste ein paar Funde ins Buch oder sag mir, worum es in deinem Buch gehen soll.";
-  $("ki-buch-vor").innerHTML = n ? `<button data-frag="Schreib die Texte auf den Kartenseiten passend für Elsdorf neu.">Texte für Elsdorf schreiben</button><button data-frag="Was fehlt meinem Buch noch?">Was fehlt noch?</button><button data-ansicht="paket">Weiter zum Paket</button>` : `<button data-frag="Stell mir ein Buch über das verschwundene Elsdorf zusammen.">Stell mir ein Buch zusammen</button><button data-ansicht="kiste">Zur Fundkiste</button>`;
+  $("ki-buch-vor").innerHTML = n ? `<button id="als-buch">Als Buch ansehen</button><button data-frag="Schreib die Texte auf den Kartenseiten passend für Elsdorf neu.">Texte für Elsdorf schreiben</button><button data-frag="Was fehlt meinem Buch noch?">Was fehlt noch?</button><button data-ansicht="paket">Weiter zum Paket</button>` : `<button data-frag="Stell mir ein Buch über das verschwundene Elsdorf zusammen.">Stell mir ein Buch zusammen</button><button data-ansicht="kiste">Zur Fundkiste</button>`;
   alleSeiten();
   const kopf = teile.filter(t => !t.seiten && (t.art === "titel" || t.art === "widmung"));
   const fuss = teile.filter(t => !t.seiten && !(t.art === "titel" || t.art === "widmung"));
@@ -430,7 +483,25 @@ function speichereSeite() {
 // --- KI-Assistent (echtes Claude über die Seite) ---
 let sample = null, laeuft = null;
 const SERVER = document.querySelector('meta[name="werkstatt-server"]')?.content.trim() || "";
-const MAX_RUNDEN = 10, MAX_VERLAUF = 70;
+const MAX_RUNDEN = 10, MAX_VERLAUF = 70, FREIE_FRAGEN = 10;
+const SCHNELL = [
+  ["Schlag mir ein Buch vor", "Stell mir ein erstes Buch über Elsdorf zusammen: wähl die besten Karten, Luftbilder, Fotos und Geschichten aus und leg sie ins Buch. Sag mir danach kurz, was drin ist."],
+  ["Was fehlt noch?", "Sieh dir mein Buch an und sag mir, was noch fehlt oder was ich weglassen könnte."],
+  ["Kapitel sortieren", "Bring die Kapitel meines Buchs in eine gute Reihenfolge, von den alten Karten bis heute."],
+  ["Texte schreiben", "Schreib für alle Kartenseiten in meinem Buch kurze, passende Texte über Elsdorf."],
+  ["Widmung vorschlagen", "Schlag mir eine kurze, warme Widmung für mein Buch vor und setz sie ein."]
+];
+function heute() { return new Date().toISOString().slice(0, 10); }
+function freiUebrig() { if (!SERVER) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
+function zeigeKnoepfe() {
+  const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`], ...SCHNELL] : SCHNELL;
+  $("chat-knoepfe").innerHTML = k.map(x => `<button class="leise" data-schnell="${esc(x[1])}" data-label="${esc(x[0])}">${esc(x[0])}</button>`).join("");
+  const u = freiUebrig();
+  if (SERVER) {
+    $("chat-eingabe").disabled = u === 0;
+    $("chat-eingabe").placeholder = u === 0 ? "Die freien Fragen für heute sind aufgebraucht. Die Knöpfe oben gehen weiter." : `Eigene Frage · heute noch ${u} frei`;
+  }
+}
 const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
 Regeln:
@@ -480,7 +551,7 @@ function zeigeChat() {
   $("chat-liste").scrollTop = $("chat-liste").scrollHeight;
 }
 function chatAuf(frage) {
-  $("chat").hidden = false; zeigeChat();
+  $("chat").hidden = false; zeigeChat(); zeigeKnoepfe();
   if (frage) { $("chat-eingabe").value = frage; }
   $("chat-eingabe").focus();
 }
@@ -536,12 +607,14 @@ async function ueberClaude(zeile) {
   const r = await sample(eingabe, {tools: WERKZEUGE, signal: laeuft.signal, cache: false, onText: ({text}) => { zeile.textContent = text; $("chat-liste").scrollTop = 1e9; }});
   return r.text || "Erledigt.";
 }
-async function senden() {
-  const frage = $("chat-eingabe").value.trim();
+async function senden(schnell, label) {
+  const frage = schnell || $("chat-eingabe").value.trim();
   if (!frage || laeuft) return;
+  if (!schnell && freiUebrig() === 0) return;
+  if (!schnell && SERVER) st.frei.n++;
   if (!sample && !SERVER) { $("chat-status").textContent = "Die KI ist hier noch nicht eingerichtet."; return; }
   $("chat-eingabe").value = "";
-  st.chat.push({role: "user", content: frage}); sichern(); zeigeChat();
+  st.chat.push({role: "user", content: label || frage}); sichern(); zeigeChat();
   const zeile = document.createElement("div"); zeile.className = "msg ki denkt"; zeile.textContent = "Denkt nach …"; $("chat-liste").append(zeile);
   laeuft = new AbortController(); $("chat-senden").disabled = true;
   try {
@@ -551,9 +624,70 @@ async function senden() {
     st.chat.push({role: "assistant", content: t});
   }
   st.chat = st.chat.slice(-30);
-  laeuft = null; $("chat-senden").disabled = false; sichern(); zeigeChat();
+  laeuft = null; $("chat-senden").disabled = false; sichern(); zeigeChat(); zeigeKnoepfe();
   if (offeneSeite) oeffneSeite(offeneSeite);
 }
+
+
+// --- Bühne: das Buch als 3D-Objekt (CSS-3D, die Seiten bleiben echtes HTML) ---
+const EINBAENDE = [
+  {id: "nachtblau", name: "Leinen Nachtblau", art: "leinen", farbe: "#1f2f45"},
+  {id: "weinrot", name: "Leinen Weinrot", art: "leinen", farbe: "#6b2430"},
+  {id: "tannengruen", name: "Leinen Tannengrün", art: "leinen", farbe: "#2f4a3a"},
+  {id: "sand", name: "Leinen Sand", art: "leinen", farbe: "#cbb994", hell: true},
+  {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", bild: "img/uraufnahme.jpg"},
+  {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", bild: "img/tranchot.jpg"},
+  {id: "luftbild", name: "Luftbild heute", art: "bild", bild: "img/dop.jpg"}
+];
+const ANSICHTEN = [["Gerade", "rotateX(0deg)"], ["Auf dem Tisch", "rotateX(38deg) rotateZ(-6deg)"], ["Von oben", "rotateX(58deg)"]];
+let bu = {blatt: 0, ansicht: 0, blaetter: []};
+function einband() { return EINBAENDE.find(e => e.id === st.einband) || EINBAENDE[0]; }
+function einbandHtml(rueck) {
+  const e = einband(), stil = e.art === "bild" ? `--ein:url('${e.bild}')` : `--ein:${e.farbe}`;
+  if (rueck) return `<div class="einband ${e.art}" style="${stil}"><div class="klein">getunmapped.de</div></div>`;
+  const innen = `<div class="klein">1801 – heute</div><div class="linie"></div><div class="titel">Elsdorf</div><div class="unter">${esc(st.untertitel)}</div>`;
+  return `<div class="einband ${e.art}${e.hell ? " hell" : ""}" style="${stil}">${e.art === "bild" ? `<div class="schild" style="color:#2b2a26">${innen}</div>` : `<div>${innen}</div>`}</div>`;
+}
+function buehneBauen() {
+  const seiten = [];
+  for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push({h, key: s.key}));
+  const leer = {h: `<div class="seite bu-leer"></div>`, key: ""}, vorsatz = {h: `<div class="seite bu-vorsatz"></div>`, key: ""};
+  const flaechen = [{h: einbandHtml(false), key: "titel"}, vorsatz, ...seiten];
+  if (flaechen.length % 2) flaechen.push(leer);
+  flaechen.push(vorsatz, {h: einbandHtml(true), key: ""});
+  bu.blaetter = [];
+  for (let i = 0; i < flaechen.length; i += 2) bu.blaetter.push([flaechen[i], flaechen[i + 1]]);
+  $("bu-buch").innerHTML = `<div class="bu-schatten" id="bu-schatten"></div>` + bu.blaetter.map((b, i) => `<div class="bu-blatt${i && i < bu.blaetter.length - 1 ? " innen" : ""}" data-blatt="${i}"><div class="vorne">${b[0].h}</div><div class="hinten">${b[1].h}</div></div>`).join("");
+  bu.blatt = Math.min(bu.blatt, bu.blaetter.length);
+  buehneZeigen();
+}
+function buehneZeigen() {
+  const n = bu.blaetter.length;
+  document.querySelectorAll(".bu-blatt").forEach((el, i) => {
+    el.style.transform = i < bu.blatt ? `rotateY(-180deg) translateZ(${-(i + 1) * 0.4}px)` : `rotateY(0deg) translateZ(${(n - i) * 0.4}px)`;
+  });
+  const zu = bu.blatt === 0, hinten = bu.blatt === n;
+  $("bu-buch").style.transform = zu ? "translateX(-25%)" : hinten ? "translateX(25%)" : "none";
+  $("bu-schatten").style.left = hinten ? "0" : zu ? "50%" : "0"; $("bu-schatten").style.width = zu || hinten ? "50%" : "100%";
+  $("bu-kamera").style.transform = ANSICHTEN[bu.ansicht][1];
+  const links = bu.blaetter[bu.blatt - 1]?.[1], rechts = bu.blaetter[bu.blatt]?.[0];
+  const nrs = [links, rechts].map(f => f && (f.h.match(/class="nr">(\d+)</) || [])[1]).filter(Boolean);
+  $("bu-info").textContent = zu ? "Einband" : hinten ? "Rückseite" : nrs.length ? `Seite ${nrs.join("–")}` : "Vorsatz";
+  bu.key = rechts?.key || links?.key || "";
+  $("bu-bearbeiten").hidden = !bu.key;
+  $("bu-zurueck").disabled = zu; $("bu-vor").disabled = hinten;
+  $("bu-ansichten").innerHTML = ANSICHTEN.map((a, i) => `<button data-buansicht="${i}" class="${i === bu.ansicht ? "an" : ""}">${a[0]}</button>`).join(" ");
+  $("bu-wahl").innerHTML = EINBAENDE.map(e => `<button data-einband="${e.id}" class="${e.id === einband().id ? "an" : ""}" style="--ein:${e.art === "bild" ? `url('${e.bild}')` : e.farbe}" title="${esc(e.name)}" aria-label="Einband ${esc(e.name)}"></button>`).join("");
+}
+function blaettern(d) { bu.blatt = Math.max(0, Math.min(bu.blaetter.length, bu.blatt + d)); buehneZeigen(); }
+function buehneAuf() { $("buehne").hidden = false; buehneBauen(); $("bu-vor").focus(); }
+let wisch = null;
+$("bu-tisch").addEventListener("pointerdown", e => { wisch = {x: e.clientX, t: Date.now()}; });
+$("bu-tisch").addEventListener("pointerup", e => {
+  if (!wisch) return; const dx = e.clientX - wisch.x; wisch = null;
+  if (Math.abs(dx) > 40) { blaettern(dx < 0 ? 1 : -1); return; }
+  const r = $("bu-tisch").getBoundingClientRect(); blaettern(e.clientX > r.left + r.width / 2 ? 1 : -1);
+});
 
 function zeigePaket() {
   const s = seitenZaehlen();
@@ -597,13 +731,21 @@ document.addEventListener("click", e => {
     const a = st.reihe.indexOf(t), c = st.reihe.indexOf(aktiv[j]);
     [st.reihe[a], st.reihe[c]] = [st.reihe[c], st.reihe[a]]; alles(); return;
   }
-  if (b.dataset.frag != null) { chatAuf(b.dataset.frag); if (b.dataset.frag) senden(); return; }
+  if (b.dataset.frag != null) { chatAuf(""); if (b.dataset.frag) senden(b.dataset.frag); return; }
+  if (b.dataset.schnell) { senden(b.dataset.schnell, b.dataset.label); return; }
   if (b.id === "chat-zu") { $("chat").hidden = true; return; }
   if (b.id === "chat-senden") { senden(); return; }
   if (b.id === "ki-knopf") { chatAuf(""); return; }
   if (b.id === "gross-zu") { schliesseSeite(); return; }
   if (b.id === "gross-speichern") { speichereSeite(); return; }
-  if (b.id === "gross-ki") { chatAuf(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`); senden(); return; }
+  if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`); return; }
+  if (b.id === "bu-zu") { $("buehne").hidden = true; return; }
+  if (b.id === "bu-vor") { blaettern(1); return; }
+  if (b.id === "bu-zurueck") { blaettern(-1); return; }
+  if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; geh("buch"); oeffneSeite(bu.key); } return; }
+  if (b.dataset.buansicht) { bu.ansicht = +b.dataset.buansicht; buehneZeigen(); return; }
+  if (b.dataset.einband) { st.einband = b.dataset.einband; sichern(); buehneBauen(); return; }
+  if (b.id === "als-buch") { buehneAuf(); return; }
   if (b.id === "chat-neu") { st.chat = []; st.api = []; sichern(); zeigeChat(); return; }
   if (b.dataset.paket) { st.paket = st.paket === b.dataset.paket ? "" : b.dataset.paket; alles(); return; }
   if (b.dataset.ansicht) { geh(b.dataset.ansicht); return; }
@@ -615,7 +757,9 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
-  if (e.key === "Escape") { schliesseSeite(); $("chat").hidden = true; }
+  if (!$("buehne").hidden && e.key === "ArrowRight") blaettern(1);
+  if (!$("buehne").hidden && e.key === "ArrowLeft") blaettern(-1);
+  if (e.key === "Escape") { if (!$("buehne").hidden) { $("buehne").hidden = true; return; } schliesseSeite(); $("chat").hidden = true; }
 });
 if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine Nachrichten gehen zur Antwort an die KI Claude (Anthropic). <a href="../../datenschutz.html" target="_blank">Datenschutz</a>'; }
 else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
