@@ -26,3 +26,11 @@ simple = { limit = 150, period = 60 }
 # [[kv_namespaces]]
 # binding = "FUNDE"
 # id = "<id aus dem Dashboard>"
+
+# Kasse (Shop): Bestellungen. Pflicht, damit die Kasse aufgeht (Cloudflare → Storage & Databases → KV → Create,
+# Name "ortsbuch-bestellungen"), dann die id eintragen und einkommentieren:
+# [[kv_namespaces]]
+# binding = "BESTELLUNGEN"
+# id = "<id aus dem Dashboard>"
+#
+# Preise in Cent (Standard: 990 und 490). Später auf 1490 stellen: Variable PREIS_BUCH_CENT im Dashboard setzen.

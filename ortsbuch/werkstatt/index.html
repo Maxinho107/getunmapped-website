@@ -412,7 +412,7 @@ body.am-tisch.bestellen-an{}
     <p class="hinweis" id="paket-wahl"></p>
     <div id="be-fertig" class="be-fertig" hidden>
       <h2>Dein Ortsbuch ist fertig</h2>
-      <p>Prototyp: Hier sitzt später die Kasse. Jetzt geht es direkt zur Datei.</p>
+      <p id="be-bezahlt-text">Danke für deinen Kauf. Deine Datei ist bereit.</p>
       <button id="be-pdf" class="be-kasse">PDF speichern</button>
       <button id="be-poster-pdf" class="be-kasse be-zweit" hidden>Poster-PDF speichern</button>
       <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder kommen dabei in Druckqualität, das dauert beim ersten Mal ein paar Sekunden.</p>
@@ -1174,7 +1174,8 @@ function zeigeBestellen() {
 <p class="be-summe">Gesamt: <b>${euro(summe)}</b></p>`;
   $("be-kasse").disabled = !n || offen.length > 0;
   if ($("be-kasse").disabled) $("be-fertig").hidden = true;
-  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : "Prototyp: Die Kasse kommt mit dem Shop.";
+  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : (BEZAHLT ? "" : "Du zahlst sicher bei Stripe. Danach bekommst du Download-Link und Zugangscode auch per E-Mail.");
+  if (BEZAHLT) { $("be-kasse").hidden = true; $("be-fertig").hidden = false; $("be-poster-pdf").hidden = !st.poster; $("be-bezahlt-text").innerHTML = `Danke für deinen Kauf. Der Link in deiner E-Mail bringt dich jederzeit hierher zurück. Dein Zugangscode: <b>${esc(BEZAHLT.code)}</b> (gilt bis ${BEZAHLT.bis.split("-").reverse().join(".")}), die KI ist schon freigeschaltet.`; }
 }
 
 // Inhaltsverzeichnis im Atelier: Kapitel aufschlagen, verschieben, herausnehmen
@@ -1263,7 +1264,7 @@ document.addEventListener("click", e => {
   if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; oeffneSeite(bu.key); } return; }
   if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
   if (b.id === "be-ansehen") { buehneAuf(); return; }
-  if (b.id === "be-kasse") { $("be-poster-pdf").hidden = !st.poster; $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+  if (b.id === "be-kasse") { kasseStarten(b); return; }
   if (b.id === "at-undo") { verlaufGehen(-1); return; }
   if (b.id === "at-redo") { verlaufGehen(1); return; }
   if (b.id === "be-pdf") { druckenPdf(b); return; }
@@ -1355,8 +1356,41 @@ async function liveSammeln() {
 }
 const datenHolen = () => VORBEREITET[SLUG] ? fetch(VORBEREITET[SLUG]).then(r => r.json()) : liveSammeln();
 
+// --- Kasse: Zahlung bei Stripe, danach kommt der Käufer mit ?bestellung=<id> zurück ---
+const BESTELLUNG = (new URLSearchParams(location.search).get("bestellung") || "").toLowerCase().replace(/[^a-f0-9]/g, "");
+let BEZAHLT = null;
+async function kasseStarten(knopf) {
+  const meldung = $("paket-wahl"); knopf.disabled = true; meldung.textContent = "Einen Moment, du gehst zur Kasse …";
+  try {
+    const korper = {kasse: {slug: SLUG, ortName: ORT, poster: !!st.poster, stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}};
+    if (!VORBEREITET[SLUG]) korper.kasse.daten = D;   // live gesammelte Funde, damit der Download auf jedem Gerät dasselbe Buch ergibt
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(korper)});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.url) throw new Error(j.fehler || "Die Kasse ist gerade nicht erreichbar.");
+    sichern(); location.href = j.url;
+  } catch (e) { meldung.textContent = e.message; knopf.disabled = false; }
+}
+// Nach der Zahlung: Buchstand, Funde und Zugangscode vom Server holen. Die Mail kann ein paar Sekunden später kommen als die Zahlung, deshalb wird kurz gewartet.
+async function bestellungVorbereiten() {
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-titel").textContent = "Deine Bestellung"; $("sa-schritte").innerHTML = ""; $("sa-text").textContent = "Wir holen dein Buch.";
+  let a = null;
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({abholen: BESTELLUNG})});
+    a = await res.json().catch(() => ({}));
+    if (a.status === "bezahlt" || a.status === "unbekannt" || !res.ok) break;
+    $("sa-text").textContent = "Die Zahlung wird bestätigt …"; await new Promise(r => setTimeout(r, 3000));
+  }
+  if (a?.status !== "bezahlt") throw new Error(a?.status === "unbekannt" ? "bestellung_unbekannt" : "bestellung_offen");
+  BEZAHLT = a;
+  try { localStorage.setItem(KEY, JSON.stringify({...a.stand, poster: a.poster, chat: [], api: []})); } catch {}
+  Object.assign(st, a.stand, {poster: a.poster});
+  if (a.ortsfunde) { try { localStorage.setItem("ortsbuch-funde-" + SLUG, JSON.stringify({stand: RECHERCHE_STAND, daten: a.ortsfunde})); } catch {} }
+  zugangSetzen({code: a.code, bis: a.bis});
+  ansicht = "bestellen";
+  document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
+}
 if (!SLUG) ortsSuche();
-else datenHolen().then(d => {
+else (BESTELLUNG ? bestellungVorbereiten() : Promise.resolve()).then(datenHolen).then(d => {
   D = d; ORT = D.ort || ORT; document.querySelectorAll(".ort-txt").forEach(e => e.textContent = ORT);
   document.title = `Ortsbuch-Werkstatt ${ORT}`; $("ort-name").textContent = ORT;
   // Einbände mit Kartenbezug: nur Karten, die es für diesen Ort gibt
@@ -1369,6 +1403,11 @@ else datenHolen().then(d => {
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }).catch(e => {
   if (e?.message === "unbekannt") { location.search = ""; return; }
+  if (e?.message === "bestellung_unbekannt" || e?.message === "bestellung_offen") {
+    document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-schritte").innerHTML = ""; $("sa-titel").textContent = e.message === "bestellung_offen" ? "Zahlung noch nicht bestätigt" : "Bestellung nicht gefunden";
+    $("sa-text").innerHTML = e.message === "bestellung_offen" ? `Die Zahlung ist noch nicht bei uns angekommen. Bitte lade diese Seite in einer Minute neu oder schreib an <a href="mailto:hello@getunmapped.de">hello@getunmapped.de</a>.` : `Diesen Download-Link kennen wir nicht (mehr). Bitte schreib an <a href="mailto:hello@getunmapped.de">hello@getunmapped.de</a>.`;
+    return;
+  }
   document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-titel").textContent = "Das hat nicht geklappt";
   $("sa-text").innerHTML = `Die Funde konnten gerade nicht gesammelt werden. Bitte versuch es gleich noch einmal. <a href="?">Zur Ortssuche</a>`;
   $("sa-schritte").innerHTML = ""; console.warn(e);

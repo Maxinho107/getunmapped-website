@@ -47,3 +47,18 @@ Für live recherchierte Orte erzeugt `{sonderseiten: {ort, funde}}` (`src/sonder
 Claude ordnet nur die nummerierten Funde der Recherche und nennt je Eintrag die Belege. Danach prüft der Code ohne KI:
 Belegnummern müssen existieren, und jede Zahl (Jahr, Maß) muss in einem belegten Fund stehen, sonst wird der Eintrag verworfen.
 Die Seite (`ortsbuch/werkstatt/sonderseiten.js`) macht daraus Funde mit Quelle und Link der Belege. Es werden nur öffentliche Funde gesendet, nichts über den Nutzer.
+
+## Kasse (Shop)
+
+Zahlung über Stripe Checkout, danach Zugangscode und Download-Link. Code: `src/kasse.js`, Tests: `npm test`.
+
+Ablauf: „Zur Kasse“ → Worker legt die Bestellung im KV `BESTELLUNGEN` an (Buchstand, bei live gesammelten Orten auch die Funde) und erzeugt die Stripe-Sitzung. Preise stehen nur im Server (`PREIS_BUCH_CENT`, `PREIS_POSTER_CENT`, Standard 990/490), die Seite kann sie nicht ändern.
+Stripe meldet die Zahlung per Webhook (`POST /stripe-webhook`, Signatur geprüft) → Bestellung gilt als bezahlt, ein Zugangscode (3 Monate) wird erzeugt und eine Mail mit Link und Code über Brevo gesendet.
+Der Link `…/ortsbuch/werkstatt/?ort=<ort>&bestellung=<id>` (12 Monate gültig, 128-Bit-Zufallsnummer) lädt Buch und Code auf jedem Gerät. Das PDF entsteht im Browser des Käufers in voller Druckqualität (Druckdialog, „Als PDF speichern“).
+
+Einrichten (alles Max, siehe `/mnt/project-files/ortsbuch/todo-max.md`):
+1. KV `ortsbuch-bestellungen` anlegen, id in `wrangler.toml` bei `BESTELLUNGEN` eintragen.
+2. Stripe-Konto: Secrets `STRIPE_SECRET_KEY` (erst Testmodus `sk_test_…`) und `STRIPE_WEBHOOK_SECRET` im Worker anlegen. Webhook im Stripe-Dashboard: `https://ortsbuch-werkstatt.max-heiartz.workers.dev/stripe-webhook`, Ereignisse `checkout.session.completed` und `checkout.session.async_payment_succeeded`.
+3. Secret `BREVO_API_KEY` (Brevo API-Schlüssel, Absender hello@getunmapped.de ist eingerichtet). Ohne ihn zeigt die Danke-Seite Link und Code, die Mail fehlt.
+4. In Stripe die Links zu AGB/Widerruf eintragen (Pflicht-Häkchen „Nutzungsbedingungen“).
+Ohne diese vier Dinge bleibt die Kasse zu („noch nicht freigeschaltet“).
