@@ -41,8 +41,8 @@ const WERKZEUGE = [
     input_schema: { type: "object", properties: { untertitel: { type: "string" }, widmung: { type: "string" } } } },
   { name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
     input_schema: { type: "object", properties: { thema: { type: "string" }, position: { type: "integer" } }, required: ["thema", "position"] } },
-  { name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Funde stöbern), buch (Seiten), paket.",
-    input_schema: { type: "object", properties: { ansicht: { type: "string", enum: ["kiste", "buch", "paket"] } }, required: ["ansicht"] } },
+  { name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Paket, Kasse).",
+    input_schema: { type: "object", properties: { ansicht: { type: "string", enum: ["kiste", "bestellen"] } }, required: ["ansicht"] } },
 ];
 
 function kopfzeilen(env, herkunft) {
