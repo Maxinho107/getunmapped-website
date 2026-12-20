@@ -266,7 +266,10 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .bu-buch .ringe{transition:left .6s}
 .at-buch{position:relative}
 .bind-ring .bu-blatt.innen{top:0;height:100%;width:50%}
-.at-buch.zu .ringe{left:0}
+.at-buch.zu .ringe,.at-buch.einzeln .ringe{left:0}
+.at-buehne{touch-action:pan-y}
+@media (max-width:640px){.at-steuer{padding:0 58px}}
+@media (max-width:640px) and (orientation:portrait){.at-buch.einzeln{--pw:min(86vw,calc(58vh / var(--r)));transform:none}}
 
 .seite.fluss{display:flex;flex-direction:column}
 .seite.fluss>.zwei,.seite.fluss>.eins{flex:1 1 0;min-height:0;margin-top:4%}
@@ -946,7 +949,13 @@ function buehneZeigen() {
 }
 function blaettern(d) { bu.blatt = Math.max(0, Math.min(bu.blaetter.length, bu.blatt + d)); buehneZeigen(); }
 function buehneAuf() { $("buehne").hidden = false; formWahl(); buehneBauen(); $("bu-vor").focus(); }
-let wisch = null;
+let wisch = null, tischWisch = null, tischGewischt = false;
+// Wischen über das Buch am Tisch blättert (vor allem fürs Handy)
+$("at-buehne").addEventListener("pointerdown", e => { tischWisch = {x: e.clientX, y: e.clientY}; tischGewischt = false; });
+$("at-buehne").addEventListener("pointerup", e => {
+  if (!tischWisch) return; const dx = e.clientX - tischWisch.x, dy = e.clientY - tischWisch.y; tischWisch = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && st.buch.length) { tischGewischt = true; tischBlaettern(dx < 0 ? 1 : -1); }
+});
 $("bu-tisch").addEventListener("pointerdown", e => { wisch = {x: e.clientX, t: Date.now()}; });
 $("bu-tisch").addEventListener("pointerup", e => {
   if (!wisch) return; const dx = e.clientX - wisch.x; wisch = null;
@@ -956,7 +965,10 @@ $("bu-tisch").addEventListener("pointerup", e => {
 
 
 // --- Atelier: das Buch liegt beim Stöbern aufgeschlagen auf dem Tisch ---
-let tb = {spread: 0, flaechen: []};
+let tb = {spread: 0, pos: 1, flaechen: []};
+// Handy im Hochformat: eine Seite in voller Breite, seitenweise blättern (Max 20.12.2026)
+const EINZELN = matchMedia("(max-width:640px) and (orientation:portrait)");
+EINZELN.addEventListener?.("change", () => { if (ansicht === "kiste") tischbuch(); });
 function tischbuch(fokus) {
   const el = $("at-buch");
   if (!st.buch.length) {
@@ -972,8 +984,20 @@ function tischbuch(fokus) {
   if (f.length % 2) f.push({h: `<div class="seite bu-vorsatz"></div>`, ids: [], key: ""});
   tb.flaechen = f;
   let ziel = -1;
-  if (fokus) { ziel = f.findIndex(x => x.ids.includes(fokus)); if (ziel >= 0) tb.spread = Math.floor(ziel / 2); }
+  if (fokus) { ziel = f.findIndex(x => x.ids.includes(fokus)); if (ziel >= 0) { tb.spread = Math.floor(ziel / 2); tb.pos = ziel; } }
   tb.spread = Math.max(0, Math.min(f.length / 2 - 1, tb.spread));
+  if (EINZELN.matches) {
+    tb.pos = Math.max(1, Math.min(f.length - 1, tb.pos));
+    if (tb.pos === f.length - 1 && f[tb.pos].key === "" && tb.pos > 1) tb.pos--;  // Füll-Vorsatz am Ende überspringen
+    const S = f[tb.pos], letzte = f.length - 1 - (f.at(-1).key === "" ? 1 : 0);
+    el.className = "at-buch buchs einzeln bind-" + bindung().id;
+    el.innerHTML = ringe() + `<div class="at-s at-rechts${tb.pos === ziel ? " neu" : ""}" data-tisch="${esc(S.key)}">${S.h}</div>`;
+    el.style.setProperty("--dicke", Math.min(10, 2 + Math.round(P.length / 5)) + "px");
+    const nr = (S.h.match(/class="nr[^"]*">(\d+)</) || [])[1];
+    $("at-info").textContent = `${nr ? "Seite " + nr : "Titel"} von ${seitenZaehlen()}`;
+    $("at-zurueck").disabled = tb.pos <= 1; $("at-vor").disabled = tb.pos >= letzte; $("at-gross").disabled = false;
+    return el.querySelector(".neu") || el;
+  }
   const L = f[2 * tb.spread], R = f[2 * tb.spread + 1];
   const neu = i => i === ziel ? " neu" : "";
   el.className = "at-buch buchs bind-" + bindung().id;
@@ -984,7 +1008,11 @@ function tischbuch(fokus) {
   $("at-zurueck").disabled = tb.spread === 0; $("at-vor").disabled = tb.spread >= f.length / 2 - 1; $("at-gross").disabled = false;
   return el.querySelector(".neu") || el;
 }
-function tischBlaettern(d) { tb.spread += d; tischbuch(); }
+function tischBlaettern(d) {
+  if (EINZELN.matches) { tb.pos += d; tb.spread = Math.floor(tb.pos / 2); }
+  else { tb.spread += d; tb.pos = 2 * tb.spread + 1; }
+  tischbuch();
+}
 function sichtbar(el) { const r = el.getBoundingClientRect(); return r.bottom > 40 && r.top < innerHeight - 90 && r.width > 0; }
 // Ein Fund fliegt sichtbar von der Karte ins Buch
 function fliegen(von, id) {
@@ -1103,7 +1131,7 @@ function springe(key) {
   if (ansicht !== "kiste") geh("kiste");
   tischbuch();
   const i = tb.flaechen.findIndex(x => x.key === key);
-  if (i >= 0) { tb.spread = Math.floor(i / 2); tischbuch(); }
+  if (i >= 0) { tb.spread = Math.floor(i / 2); tb.pos = i; tischbuch(); }
   $("at-buch").scrollIntoView({behavior: "smooth", block: "center"});
 }
 
@@ -1138,6 +1166,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) {
     const t = e.target.closest("[data-tisch]");
+    if (t && tischGewischt) { tischGewischt = false; return; }
     if (t) { if (t.dataset.tisch && t.dataset.tisch !== "zu") oeffneSeite(t.dataset.tisch); else if (st.buch.length) buehneAuf(); return; }
     const k = e.target.closest(".klick"); if (k) oeffneSeite(k.dataset.seite); return;
   }
