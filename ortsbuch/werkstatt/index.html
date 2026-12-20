@@ -345,7 +345,7 @@ body.am-tisch.bestellen-an{}
 
 <section id="v-kiste" class="atelier">
   <div class="at-tisch">
-    <div class="at-ort"><h1>Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
+    <div class="at-ort"><h1 id="ort-name">Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
     <div class="at-buehne" id="at-buehne"><div class="at-buch buchs" id="at-buch"></div></div>
     <div class="at-steuer">
       <button id="at-zurueck" aria-label="Zurückblättern">‹</button><span id="at-info" class="at-info"></span><button id="at-vor" aria-label="Weiterblättern">›</button>
@@ -364,7 +364,7 @@ body.am-tisch.bestellen-an{}
 
 <section id="v-bestellen" class="atelier bestellen" hidden>
   <div class="at-tisch">
-    <div class="at-ort"><h1>Dein Ortsbuch</h1><p>Elsdorf · prüf alles noch einmal, dann geht es zur Kasse.</p></div>
+    <div class="at-ort"><h1>Dein Ortsbuch</h1><p><span class="ort-txt">Dein Ort</span> · prüf alles noch einmal, dann geht es zur Kasse.</p></div>
     <div class="at-buehne"><div class="at-buch buchs zu" id="be-buch"></div></div>
     <div class="at-steuer be-wahl">
       <span class="bu-wahl" id="be-einband" aria-label="Einband wählen"></span>
@@ -407,7 +407,7 @@ body.am-tisch.bestellen-an{}
   <p id="chat-status" class="hinweis"></p>
   <div id="chat-code" class="chat-code"></div>
   <div id="chat-knoepfe" class="chat-knoepfe" aria-label="Schnellfragen"></div>
-  <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle Luftbilder von 1937 ins Buch"></textarea><button id="chat-senden">Senden</button></div>
+  <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle alten Luftbilder ins Buch"></textarea><button id="chat-senden">Senden</button></div>
 </div>
 
 <div id="buehne" class="buehne" hidden role="dialog" aria-label="Dein Buch ansehen">
@@ -439,7 +439,11 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zahlFmt = n => n.toLocaleString("de-DE");
 const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
-const KEY = "ortsbuch-werkstatt-elsdorf";
+// Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
+const SLUG = (new URLSearchParams(location.search).get("ort") || "elsdorf").toLowerCase().replace(/[^a-z0-9-]/g, "") || "elsdorf";
+const KEY = "ortsbuch-werkstatt-" + SLUG;
+let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
+const kartenBild = k => D.karten[k]?.bild || "";
 let D = null, filter = "Alle", ansicht = "kiste", offen = {};
 let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), poster: false, texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
@@ -521,10 +525,10 @@ function zeigeKiste() {
 function kiText() {
   const g = gruppen(D.funde), n = st.buch.length;
   const lb = (g["Von oben: Luftbilder"] || []).length;
-  if (!n) return [`Ich habe für Elsdorf ${D.funde.length} Funde zusammengetragen: ${lb} alte Luftbilder, ${(g["Zeittafel"] || []).length} Stationen für eine Zeittafel, ${(g["Menschen aus dem Ort"] || []).length} Menschen aus dem Ort und einiges, was der Tagebau genommen hat. Womit fangen wir an?`,
-    [["Starte mit den Zahlen", "Steckbrief"], ["Zeig mir die alten Luftbilder", "Von oben: Luftbilder"], ["Was hat der Tagebau genommen?", "Was der Tagebau nahm"], ["Erzähl mir Kurioses", "Kuriositäten"]]];
+  if (!n) return [`Ich habe für ${ORT} ${D.funde.length} Funde zusammengetragen: ${[[lb, "alte Luftbilder"], [(g["Zeittafel"] || []).length, "Stationen für eine Zeittafel"], [(g["Menschen aus dem Ort"] || []).length, "Menschen aus dem Ort"], [(g["Burgen, Höfe und Häuser"] || []).length, "Burgen, Höfe und Häuser"]].filter(x => x[0]).map(x => x.join(" ")).join(", ")} und einiges mehr. Womit fangen wir an?`,
+    [["Starte mit den Zahlen", "Steckbrief"], ["Zeig mir die alten Luftbilder", "Von oben: Luftbilder"], ["Was der Tagebau nahm", "Was der Tagebau nahm"], ["Burgen, Höfe und Häuser", "Burgen, Höfe und Häuser"], ["Erzähl mir Kurioses", "Kuriositäten"]].filter(x => g[x[1]]?.length).slice(0, 4)];
   const gewThemen = new Set(D.funde.filter(f => st.buch.includes(f.id)).map(f => f.thema));
-  const fehlt = [["Karten durch die Zeit", "Eine alte Karte als Einstieg?"], ["Zeittafel", "Eine Zeittafel gibt dem Buch einen roten Faden."], ["Von oben: Luftbilder", "Die Luftbilder von 1937 sind etwas Besonderes."], ["Menschen aus dem Ort", "Wer kommt eigentlich aus Elsdorf?"]].filter(x => !gewThemen.has(x[0]));
+  const fehlt = [["Karten durch die Zeit", "Eine alte Karte als Einstieg?"], ["Zeittafel", "Eine Zeittafel gibt dem Buch einen roten Faden."], ["Von oben: Luftbilder", "Die alten Luftbilder sind etwas Besonderes."], ["Menschen aus dem Ort", `Wer kommt eigentlich aus ${ORT}?`]].filter(x => !gewThemen.has(x[0]) && gruppen(D.funde)[x[0]]?.length);
   const s = seitenZaehlen();
   return [`Schon ${n} ${n === 1 ? "Fund" : "Funde"} im Buch, das sind etwa ${s} Seiten. ${fehlt.length ? fehlt[0][1] : "Das Buch hat schon alles, was ein gutes Ortsbuch braucht. Schau es dir an."}`,
     fehlt.slice(0, 3).map(x => [x[0], x[0]])];
@@ -569,7 +573,7 @@ function passt(html) {
 function listenSeiten(t, gesch) {
   const key = [st.format, t, gesch.map(f => f.id + ":" + fundText(f).length).join(",")].join("|");
   if (messCache.has(key)) return messCache.get(key);
-  const titel = t === "Zeittafel" ? "Elsdorf in Daten" : t;
+  const titel = t === "Zeittafel" ? `${ORT} in Daten` : t;
   const probe = fs => passt(seiteHtml({art: "liste", funde: fs, titel, kicker: t + " · 9 von 9", nr: 1, n: 1}, true)[0]);
   const seiten = []; let cur = [];
   for (const f of gesch) {
@@ -625,15 +629,15 @@ function seitenBauen() {
   out.push({art: "titel", key: "titel", n: 1}, {art: "widmung", key: "widmung", n: 1});
   for (const t of st.reihe.filter(t => g[t])) {
     const fs = g[t], teil = {thema: t, seiten: []};
-    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: "Elsdorf in Zahlen", kicker: "Steckbrief"})); out.push(teil); continue; }
+    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: `${ORT} in Zahlen`, kicker: "Steckbrief"})); out.push(teil); continue; }
     for (const f of fs.filter(f => f.typ === "karte")) {
       if (EPOCHE[f.ebene]) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: EPOCHE[f.ebene], kicker: f.titel, text: EPOCHE_TEXT[f.ebene], bild: f.bild}));
       else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
-      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: "Das alte Dorf im heutigen Elsdorf", kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: "img/uraufnahme.jpg"}));
+      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: `Der alte Ort im heutigen ${ORT}`, kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: kartenBild("uraufnahme")}));
     }
     const gesch = fs.filter(f => f.typ === "geschichte" || f.typ === "kopf");
     const teile = listenSeiten(t, gesch);
-    teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? "Elsdorf in Daten" : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
+    teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? `${ORT} in Daten` : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
     const bilder = fs.filter(f => (f.typ === "foto" || f.typ === "luftbild") && f.bild);
     for (let i = 0; i < bilder.length; i += 2) { const b = bilder.slice(i, i + 2); teil.seiten.push(mitText({art: "bild", key: `bild:${t}:${i / 2}`, funde: b, n: 1, kicker: t, titel: b.length === 1 ? b[0].titel : t})); }
     out.push(teil);
@@ -663,15 +667,15 @@ function seiteHtml(s, gross) {
   const offen = s.funde && s.funde.some(offenerText) ? `<span class="warn">Text noch umschreiben</span>` : "";
   const nr = n => `<span class="nr${n % 2 ? "" : " li"}">${n}</span>`;
   switch (s.art) {
-    case "titel": return [`<div class="seite voll" style="background-image:url('img/tranchot.jpg')"><div class="marke-t"><div class="k">1801 – heute</div><div class="t">Elsdorf</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
-    case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von Elsdorf" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
+    case "titel": return [`<div class="seite voll" style="background-image:url('${kartenBild(D.titelkarte || "tranchot")}')"><div class="marke-t"><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><div class="t">${esc(ORT)}</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
+    case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von ${esc(ORT)}" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
     case "steckbrief": {
       const tab = s.funde.find(f => f.tabelle);
       return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" class="kurve"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     }
     case "epoche":
     case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];
-    case "zeitleiste": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${["hist_dop-1970", "hist_dop-1998", "hist_dop-2010", "dop"].map(k => `<img src="img/${k}.jpg" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+    case "zeitleiste": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${Object.keys(D.karten).filter(k => k.startsWith("hist_dop") || k === "dop").map(k => `<img src="${kartenBild(k)}" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     case "liste": return [`<div class="seite">${offen}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.funde.map(f => `<div class="ein"><b>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}${f.forts ? " (Forts.)" : ""}</b><span>${gross ? (f.typ === "kopf" && f.etikett && !f.forts ? `<em>${esc(f.etikett)}.</em> ` : "") + esc(f.teiltext ?? fundText(f)) : `<span class="l" style="display:block;width:95%"></span><span class="l" style="display:block;width:70%"></span>`}</span></div>`).join("")}${nr(s.nr)}</div>`];
     case "bild": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
     case "leer": return [`<div class="seite"></div>`];
@@ -726,10 +730,10 @@ let sample = null, laeuft = null;
 const SERVER = document.querySelector('meta[name="werkstatt-server"]')?.content.trim() || "";
 const MAX_RUNDEN = 10, MAX_VERLAUF = 70, FREIE_FRAGEN = 10;
 const SCHNELL = [
-  ["Schlag mir ein Buch vor", "Stell mir ein erstes Buch über Elsdorf zusammen: wähl die besten Karten, Luftbilder, Fotos und Geschichten aus und leg sie ins Buch. Sag mir danach kurz, was drin ist."],
+  ["Schlag mir ein Buch vor", "Stell mir ein erstes Buch über meinen Ort zusammen: wähl die besten Karten, Luftbilder, Fotos und Geschichten aus und leg sie ins Buch. Sag mir danach kurz, was drin ist."],
   ["Was fehlt noch?", "Sieh dir mein Buch an und sag mir, was noch fehlt oder was ich weglassen könnte."],
   ["Kapitel sortieren", "Bring die Kapitel meines Buchs in eine gute Reihenfolge, von den alten Karten bis heute."],
-  ["Texte schreiben", "Schreib für alle Kartenseiten in meinem Buch kurze, passende Texte über Elsdorf."],
+  ["Texte schreiben", "Schreib für alle Kartenseiten in meinem Buch kurze, passende Texte über meinen Ort."],
   ["Widmung vorschlagen", "Schlag mir eine kurze, warme Widmung für mein Buch vor und setz sie ein."]
 ];
 function heute() { return new Date().toISOString().slice(0, 10); }
@@ -758,7 +762,7 @@ async function codeEinloesen(code) {
 }
 function freiUebrig() { if (!SERVER || zugang) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
 function zeigeKnoepfe() {
-  const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`], ...SCHNELL] : SCHNELL;
+  const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`], ...SCHNELL] : SCHNELL;
   $("chat-knoepfe").innerHTML = k.map(x => `<button class="leise" data-schnell="${esc(x[1])}" data-label="${esc(x[0])}">${esc(x[0])}</button>`).join("");
   const u = freiUebrig();
   zeigeCode();
@@ -768,13 +772,13 @@ function zeigeKnoepfe() {
     $("chat-eingabe").placeholder = u === 0 ? "Die freien Fragen für heute sind aufgebraucht. Die Knöpfe oben gehen weiter." : `Eigene Frage · heute noch ${u} frei`;
   }
 }
-const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort (Name steht in jeder Nachricht unter „Stand“) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
 Regeln:
 - Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
 - Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
 - Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
-- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für den Ort zeigt, gestützt auf Funde.
 - Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
 - Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.`;
 
@@ -782,7 +786,7 @@ function kurz(f) {
   return {id: f.id, thema: f.thema, art: f.etikett || f.typ, titel: f.titel, jahr: f.jahr || "", text: fundText(f).slice(0, 260), quelle: f.quelle, im_buch: st.buch.includes(f.id)};
 }
 const WERKZEUGE = [
-  {name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+  {name: "funde_suchen", description: "Sucht in der Fundkiste des Ortes. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
    inputSchema: {type: "object", properties: {suchtext: {type: "string"}, thema: {type: "string"}}},
    execute: ({suchtext = "", thema = ""}) => {
      if (!suchtext && !thema) { const g = gruppen(D.funde); return THEMEN.filter(t => g[t]).map(t => ({thema: t, anzahl: g[t].length, im_buch: g[t].filter(f => st.buch.includes(f.id)).length})); }
@@ -813,7 +817,7 @@ const WERKZEUGE = [
 ];
 
 function zeigeChat() {
-  $("chat-liste").innerHTML = st.chat.map(m => `<div class="msg ${m.role === "user" ? "ich" : "ki"}">${esc(m.content)}</div>`).join("") || `<div class="msg ki">Hallo! Sag mir, was in dein Buch soll, oder frag mich etwas über Elsdorf. Ich kann Funde suchen, ins Buch legen, Seiten sortieren und Texte schreiben.</div>`;
+  $("chat-liste").innerHTML = st.chat.map(m => `<div class="msg ${m.role === "user" ? "ich" : "ki"}">${esc(m.content)}</div>`).join("") || `<div class="msg ki">Hallo! Sag mir, was in dein Buch soll, oder frag mich etwas über ${esc(ORT)}. Ich kann Funde suchen, ins Buch legen, Seiten sortieren und Texte schreiben.</div>`;
   $("chat-liste").scrollTop = $("chat-liste").scrollHeight;
 }
 function chatAuf(frage) {
@@ -822,7 +826,7 @@ function chatAuf(frage) {
   $("chat-eingabe").focus();
 }
 function standZeile() {
-  return `Stand: ${st.buch.length} Funde im Buch, ${seitenZaehlen()} Seiten, Ansicht: ${ansicht}${offeneSeite ? ", geöffnete Seite: " + offeneSeite : ""}.`;
+  return `Stand: Ort ${ORT}, ${st.buch.length} Funde im Buch, ${seitenZaehlen()} Seiten, Ansicht: ${ansicht}${offeneSeite ? ", geöffnete Seite: " + offeneSeite : ""}.`;
 }
 async function werkzeugAusfuehren(name, input) {
   const w = WERKZEUGE.find(x => x.name === name);
@@ -902,9 +906,9 @@ const EINBAENDE = [
   {id: "weinrot", name: "Leinen Weinrot", art: "leinen", farbe: "#6b2430"},
   {id: "tannengruen", name: "Leinen Tannengrün", art: "leinen", farbe: "#2f4a3a"},
   {id: "sand", name: "Leinen Sand", art: "leinen", farbe: "#cbb994", hell: true},
-  {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", bild: "img/uraufnahme.jpg"},
-  {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", bild: "img/tranchot.jpg"},
-  {id: "luftbild", name: "Luftbild heute", art: "bild", bild: "img/dop.jpg"}
+  {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", karte: "uraufnahme", bild: ""},
+  {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", karte: "tranchot", bild: ""},
+  {id: "luftbild", name: "Luftbild heute", art: "bild", karte: "dop", bild: ""}
 ];
 const ANSICHTEN = [["Gerade", "rotateX(0deg)"], ["Auf dem Tisch", "rotateX(38deg) rotateZ(-6deg)"], ["Von oben", "rotateX(58deg)"]];
 let bu = {blatt: 0, ansicht: 0, blaetter: []};
@@ -912,7 +916,7 @@ function einband() { return EINBAENDE.find(e => e.id === st.einband) || EINBAEND
 function einbandHtml(rueck) {
   const e = einband(), stil = e.art === "bild" ? `--ein:url('${e.bild}')` : `--ein:${e.farbe}`;
   if (rueck) return `<div class="einband ${e.art}" style="${stil}"><div class="${e.art === "bild" ? "schild" : ""}"><img src="img/${e.art === "bild" || e.hell ? "logo-papier" : "logo-hell"}.svg" alt="Unmapped" class="logo-r"><div class="klein"${e.art === "bild" ? ' style="color:#2b2a26"' : ""}>getunmapped.de</div></div></div>`;
-  const innen = `<div class="klein">1801 – heute</div><div class="linie"></div><div class="titel">Elsdorf</div><div class="unter">${esc(st.untertitel)}</div>`;
+  const innen = `<div class="klein">${esc(D.zeitraum || "1801 – heute")}</div><div class="linie"></div><div class="titel">${esc(ORT)}</div><div class="unter">${esc(st.untertitel)}</div>`;
   return `<div class="einband ${e.art}${e.hell ? " hell" : ""}" style="${stil}">${e.art === "bild" ? `<div class="schild" style="color:#2b2a26">${innen}</div>` : `<div>${innen}</div>`}</div>`;
 }
 function buehneBauen() {
@@ -1043,12 +1047,12 @@ async function druckenPdf(knopf) {
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
   const DRUCK = new Set(D.druck || []);
-  const druckfassung = h => h.replace(/img\/([\w-]+)\.jpg/g, (m, n) => DRUCK.has(n) ? `img/druck/${n}.jpg` : m);
+  const druckfassung = h => h.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg/g, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
   const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
-  await druckStarten(knopf, B, H, `Ortsbuch Elsdorf (${f.name})`);
+  await druckStarten(knopf, B, H, `Ortsbuch ${ORT} (${f.name})`);
 }
 
 // Gemeinsamer Ablauf: Seitengröße setzen, Druckbilder abwarten, Druckdialog öffnen
@@ -1058,7 +1062,7 @@ async function druckStarten(knopf, B, H, dateiname) {
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
   const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
-  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?(img\/druck\/[\w-]+\.jpg)/g)].map(m => m[1]))];
+  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?((?:orte\/[\w-]+\/)?img\/druck\/[\w-]+\.jpg)/g)].map(m => m[1]))];
   await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
     ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
   await document.fonts?.ready;
@@ -1072,22 +1076,21 @@ async function druckStarten(knopf, B, H, dateiname) {
 }
 
 // Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
-const POSTER_KARTEN = [
-  ["tranchot", "Um 1810", "Tranchot-Karte"], ["uraufnahme", "Um 1845", "Preußische Uraufnahme"], ["neuaufnahme", "Um 1900", "Preußische Neuaufnahme"],
-  ["hist_dop:1970", "1970", "Luftbild"], ["hist_dop:1998", "1998", "Luftbild"], ["hist_dop:2010", "2010", "Luftbild"], ["dop", "Heute", "Luftbild"]
-];
+const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], dop: ["Heute", "Luftbild"]};
+const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
 function posterHtml() {
   const DRUCK = new Set(D.druck || []);
-  const bild = k => { const n = (D.karten[k]?.bild || "").replace(/^img\/|\.jpg$/g, ""); return DRUCK.has(n) ? `img/druck/${n}.jpg` : `img/${n}.jpg`; };
-  const kacheln = POSTER_KARTEN.filter(([k]) => D.karten[k]).map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
-  return `<div class="poster"><header><div class="k">1801 – heute</div><h1>Elsdorf</h1><i>${esc(st.untertitel)}</i></header>
-<div class="poster-raster">${kacheln}<div class="poster-text"><p>Sieben Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: Geobasis NRW, dl-de/zero-2-0</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+  const bild = k => kartenBild(k).replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
+  const liste = Object.keys(D.karten).map(k => [k, ...(POSTER_NAMEN[k] || [k.split(":")[1], "Luftbild"])]);
+  const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
+  return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: Geobasis NRW, dl-de/zero-2-0</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
 async function posterPdf(knopf) {
   const d = $("druck");
   d.style.removeProperty("--pw");
   d.innerHTML = `<div class="druck-seite"><div class="druck-in">${posterHtml()}</div></div>`;
-  await druckStarten(knopf, 42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, "Poster Elsdorf (A2)");
+  await druckStarten(knopf, 42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, `Poster ${ORT} (A2)`);
 }
 
 function zeigeBestellen() {
@@ -1100,7 +1103,7 @@ function zeigeBestellen() {
     const nrv = Object.fromEntries(seiten.map(x => [x.key, x]));
   const kap = seitenBauen().filter(x => x.seiten).map(b => { const a = nrv[b.seiten[0].key].nr, l = nrv[b.seiten.at(-1).key], z = l.nr + l.n - 1; return `<li><button class="leise in-sprung" data-sprung="${esc(b.seiten[0].key)}">${esc(b.thema)}</button><span>S. ${a === z ? a : a + "–" + z}</span></li>`; }).join("");
   $("be-zusammen").innerHTML = n ? `<table class="be-tab">
-<tr><th>Ort</th><td>Elsdorf · ${esc(st.untertitel)}</td></tr>
+<tr><th>Ort</th><td>${esc(ORT)} · ${esc(st.untertitel)}</td></tr>
 <tr><th>Umfang</th><td>${s} Seiten aus ${n} ${n === 1 ? "Fund" : "Funden"}</td></tr>
 <tr><th>Format</th><td>${esc(format().name)}</td></tr>
 <tr><th>Bindung</th><td>${esc(bindung().name)}</td></tr>
@@ -1197,7 +1200,7 @@ document.addEventListener("click", e => {
   if (b.id === "ki-knopf") { chatAuf(""); return; }
   if (b.id === "gross-zu") { schliesseSeite(); return; }
   if (b.id === "gross-speichern") { speichereSeite(); return; }
-  if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`); return; }
+  if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`); return; }
   if (b.id === "bu-zu") { $("buehne").hidden = true; return; }
   if (b.id === "bu-vor") { blaettern(1); return; }
   if (b.id === "bu-zurueck") { blaettern(-1); return; }
@@ -1247,8 +1250,11 @@ if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine 
 else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
 addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde || []).map(f => ({Thema: f.thema, Art: f.etikett, Titel: f.titel, Jahr: f.jahr || "", Text: f.text || "", Quelle: f.quelle, Lizenz: f.lizenz, "Im Buch": st.buch.includes(f.id) ? "ja" : ""}))));
 
-fetch("data.json").then(r => r.json()).then(d => {
-  D = d;
+fetch(SLUG === "elsdorf" ? "data.json" : `orte/${SLUG}/data.json`).then(r => r.json()).then(d => {
+  D = d; ORT = D.ort || ORT; document.querySelectorAll(".ort-txt").forEach(e => e.textContent = ORT);
+  document.title = `Ortsbuch-Werkstatt ${ORT}`; $("ort-name").textContent = ORT;
+  // Einbände mit Kartenbezug: nur Karten, die es für diesen Ort gibt
+  for (let i = EINBAENDE.length - 1; i >= 0; i--) { const e = EINBAENDE[i]; if (e.karte) { if (D.karten[e.karte]) e.bild = D.karten[e.karte].bild; else EINBAENDE.splice(i, 1); } }
   const ids = new Set(D.funde.map(f => f.id));
   st.buch = st.buch.filter(x => ids.has(x)); st.spaeter = st.spaeter.filter(x => ids.has(x));
   for (const t of THEMEN) if (!st.reihe.includes(t)) st.reihe.push(t);

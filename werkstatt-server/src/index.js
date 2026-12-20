@@ -13,20 +13,20 @@ const MODELL = "claude-haiku-5-5";  // günstigstes Modell (Max 20.12.2026)
 const MAX_NACHRICHTEN = 80;      // danach beginnt die Seite ein neues Gespräch
 const MAX_BYTES = 400_000;       // Gesprächsverlauf inklusive Werkzeug-Ergebnissen
 
-const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort (der Name steht in jeder Nachricht unter „Stand“) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
 Regeln:
 - Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
 - Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
 - Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
-- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für den Ort zeigt, gestützt auf Funde.
 - Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
 - Bleib beim Ortsbuch. Andere Aufgaben lehnst du freundlich ab.
 - Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.
 - Jede Nachricht des Menschen endet mit einer Zeile [Stand: ...]. Sie kommt von der Seite, nicht vom Menschen, und sagt dir, wie das Buch gerade aussieht.`;
 
 const WERKZEUGE = [
-  { name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+  { name: "funde_suchen", description: "Sucht in der Fundkiste des Ortes. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
     input_schema: { type: "object", properties: { suchtext: { type: "string" }, thema: { type: "string" } } } },
   { name: "ins_buch", description: "Legt Funde (ids) ins Buch.",
     input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] } },
