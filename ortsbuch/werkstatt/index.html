@@ -468,12 +468,12 @@ body.am-tisch.bestellen-an{}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zahlFmt = n => n.toLocaleString("de-DE");
-const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
+const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Geschichte des Ortes","Der Ort im Überblick","Alte Fotografien","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
 // Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 1; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 2; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -1334,7 +1334,7 @@ function ortsSuche() {
   liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
   feld.focus();
 }
-const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Bildrechte prüfen", "Texte in eigenen Worten"];
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
 async function liveSammeln() {
   const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
   if (!eintrag) throw new Error("unbekannt");
