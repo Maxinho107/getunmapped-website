@@ -224,6 +224,52 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
   .at-buehne{perspective:none}
 }
 @media (prefers-reduced-motion:reduce){.at-s.neu::after{animation:none;opacity:0}}
+
+/* Format, Bindung, Satzregeln (20.12.) */
+:root{--r:1;--fz:.031}
+.seite{aspect-ratio:1 / var(--r)}
+.buchs .seite{font-size:calc(var(--pw)*var(--fz))!important;line-height:1.38}
+.buchs .seite .k{font-size:.66em;letter-spacing:.08em;margin-bottom:.2em}
+.buchs .seite .t{font-size:1.9em;line-height:1.08;margin:.1em 0 .7em}
+.buchs .seite .ein{gap:.9em;margin:0 0 .75em}
+.buchs .seite .ein b{font-size:.66em;line-height:1.3;padding-top:.3em;width:26%}
+.buchs .seite .ein span{font-size:.94em}
+.buchs .seite .txt{margin:.3em 0 .6em}
+.buchs .seite .nr,.seite .nr{right:6%;left:auto;bottom:3.5%}
+.buchs .seite .nr.li,.seite .nr.li{left:6%;right:auto}
+.seite .wap-m{display:block;width:26%;margin:0 auto 12%}
+.seite .logo-s{display:block;width:52%;margin:0 auto 6%}
+.einband .logo-r{display:block;width:calc(var(--pw)*.34);margin:0 auto 1em}
+.messbox{position:absolute;left:-10000px;top:0;--pw:400px;width:400px;height:calc(400px*var(--r));visibility:hidden;pointer-events:none}
+.bu-buch{--pw:min(40vw,calc(60vh / var(--r)));height:calc(var(--pw)*var(--r))}
+.at-buch{--pw:min(22vw,calc(40vh / var(--r)),320px)}
+.at-s{height:calc(var(--pw)*var(--r))}
+@media (max-width:640px){.bu-buch{--pw:min(46vw,calc(55vh / var(--r)))}}
+@media (max-width:900px){.at-buch{--pw:min(44vw,300px,calc(45vh / var(--r)))}}
+.bu-form{display:flex;gap:6px}
+.bu-form select,.paket-form select{font:14px "Public Sans",sans-serif;min-height:40px;border-radius:6px;padding:6px 8px;background:#f6f1e8;color:#2b2a26;border:1px solid #c2a68a}
+.paket-form{display:flex;flex-wrap:wrap;gap:14px;align-items:end;margin:18px 0 0;font:13px "Public Sans",sans-serif;color:var(--hell)}
+.paket-form label{display:grid;gap:4px}.paket-form span{flex:1 1 260px}
+/* Softcover: Umschlag bündig mit dem Buchblock, dünner */
+.bind-soft .bu-blatt.innen{top:0;height:100%;width:50%}
+.bind-soft .einband{border-radius:1px 2px 2px 1px;box-shadow:inset 3px 0 6px -3px rgba(0,0,0,.4)}
+.bind-soft .einband::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,rgba(255,255,255,.14),transparent 40%);pointer-events:none}
+/* Ringbindung: Spirale im Bund */
+.ringe{position:absolute;left:50%;top:2%;bottom:2%;width:calc(var(--pw)*.07);transform:translateX(-50%) translateZ(6px);display:flex;flex-direction:column;justify-content:space-around;pointer-events:none;z-index:5}
+.ringe span{display:block;height:calc(var(--pw)*var(--r)*.022);border:calc(var(--pw)*.008) solid #c9c3b8;border-radius:50%;box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.bu-buch .ringe{transition:left .6s}
+.at-buch{position:relative}
+.bind-ring .bu-blatt.innen{top:0;height:100%;width:50%}
+
+.seite.fluss{display:flex;flex-direction:column}
+.seite.fluss>.zwei,.seite.fluss>.eins{flex:1 1 0;min-height:0;margin-top:4%}
+.seite.fluss>.zwei{grid-auto-rows:minmax(0,1fr)}
+.seite.fluss>.eins{display:grid;grid-template-rows:minmax(0,1fr)}
+.seite.fluss figure{display:flex;flex-direction:column;min-height:0}
+.seite.fluss figure img,.seite.fluss>.zwei>img{flex:1 1 0;min-height:0;height:100%;aspect-ratio:auto!important}
+.seite.fluss .kurve{flex:1 1 0;min-height:0;max-height:28%;width:100%;margin-top:6%}
+.seite .nl{flex:1;border-bottom:1px solid #e6ddcc}
+.messbox{width:392px;height:calc(400px*var(--r)*.95)}
 </style>
 </head>
 <body>
@@ -263,6 +309,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
     <h2>Wähle dein Paket</h2>
     <p id="paket-text"></p>
     <div class="pakete" id="pakete"></div>
+    <div class="paket-form"><label>Format<select id="p-format"></select></label><label>Bindung<select id="p-bindung"></select></label><span>Nur für die Darstellung. Die Dateien passen wir an dein Format an, binden lässt du bei einer Druckerei deiner Wahl.</span></div>
     <p class="hinweis">Prototyp: Hier kann noch nichts gekauft werden. Preise stehen noch nicht fest.</p>
     <p class="hinweis" id="paket-wahl"></p>
   </main>
@@ -286,6 +333,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
     <button id="bu-zurueck" aria-label="Zurückblättern">‹</button><span class="bu-info" id="bu-info"></span><button id="bu-vor" aria-label="Weiterblättern">›</button>
     <span id="bu-ansichten"></span>
     <span class="bu-wahl" id="bu-wahl" aria-label="Einband wählen"></span>
+    <span class="bu-form"><select id="bu-format" aria-label="Format"></select><select id="bu-bindung" aria-label="Bindung"></select></span>
   </div>
 </div>
 
@@ -402,6 +450,59 @@ function stuecke(eintraege, grenze) {
   return teile;
 }
 
+
+// Seitenumbruch nach echter Textlänge: jede Listenseite wird im gewählten Format gemessen
+let messbox = null; const messCache = new Map();
+function passt(html) {
+  if (!messbox) { messbox = document.createElement("div"); messbox.className = "buchs messbox"; messbox.setAttribute("aria-hidden", "true"); document.body.appendChild(messbox); }
+  messbox.innerHTML = html; const el = messbox.firstElementChild;
+  return el.scrollHeight <= el.clientHeight + 1;
+}
+function listenSeiten(t, gesch) {
+  const key = [st.format, t, gesch.map(f => f.id + ":" + fundText(f).length).join(",")].join("|");
+  if (messCache.has(key)) return messCache.get(key);
+  const titel = t === "Zeittafel" ? "Elsdorf in Daten" : t;
+  const probe = fs => passt(seiteHtml({art: "liste", funde: fs, titel, kicker: t + " · 9 von 9", nr: 1, n: 1}, true)[0]);
+  const seiten = []; let cur = [];
+  for (const f of gesch) {
+    if (cur.length && probe([...cur, f])) { cur.push(f); continue; }
+    if (cur.length) { seiten.push(cur); cur = []; }
+    if (probe([f])) { cur = [f]; continue; }
+    // Ein Eintrag ist länger als eine Seite: an Satzgrenzen weiterführen
+    const saetze = fundText(f).match(/[^.!?]+[.!?]+["“”»)]*\s*|[^.!?]+$/g) || [fundText(f)];
+    let teil = "", n = 0;
+    const stk = (x, i) => ({...f, teiltext: x.trim(), forts: i > 0});
+    for (const z of saetze) {
+      if (teil && !probe([stk(teil + z, n)])) { seiten.push([stk(teil, n)]); n++; teil = z; }
+      else teil += z;
+    }
+    cur = [stk(teil, n)];
+  }
+  if (cur.length) seiten.push(cur);
+  messCache.set(key, seiten);
+  return seiten;
+}
+const FORMATE = [
+  {id: "quadrat", name: "Quadrat 21 × 21 cm", b: 21, h: 21},
+  {id: "a4", name: "A4 hoch", b: 21, h: 29.7},
+  {id: "a4quer", name: "A4 quer", b: 29.7, h: 21},
+  {id: "a5", name: "A5 hoch", b: 14.8, h: 21}
+];
+const BINDUNGEN = [{id: "fest", name: "Fester Einband"}, {id: "soft", name: "Taschenbuch (Softcover)"}, {id: "ring", name: "Ringbindung"}];
+function format() { return FORMATE.find(f => f.id === st.format) || FORMATE[0]; }
+function bindung() { return BINDUNGEN.find(b => b.id === st.bindung) || BINDUNGEN[0]; }
+function formatSetzen() {
+  const f = format(), r = document.documentElement.style;
+  r.setProperty("--r", (f.h / f.b).toFixed(4));
+  r.setProperty("--fz", (0.031 * 21 / f.b).toFixed(4));
+}
+function formWahl() {
+  const o = (liste, an) => liste.map(x => `<option value="${x.id}"${x.id === an ? " selected" : ""}>${esc(x.name)}</option>`).join("");
+  for (const id of ["bu-format", "p-format"]) $(id).innerHTML = o(FORMATE, format().id);
+  for (const id of ["bu-bindung", "p-bindung"]) $(id).innerHTML = o(BINDUNGEN, bindung().id);
+}
+function ringe() { return st.bindung === "ring" ? `<div class="ringe">${"<span></span>".repeat(14)}</div>` : ""; }
+
 function mitText(s) {
   const t = st.texte[s.key] || {};
   s.titel = t.titel ?? s.titel;
@@ -423,7 +524,7 @@ function seitenBauen() {
       else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: "Das alte Dorf im heutigen Elsdorf", kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: "img/uraufnahme.jpg"}));
     }
     const gesch = fs.filter(f => f.typ === "geschichte" || f.typ === "kopf");
-    const teile = stuecke(gesch, t === "Zeittafel" ? 2900 : 2400);
+    const teile = listenSeiten(t, gesch);
     teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? "Elsdorf in Daten" : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
     const bilder = fs.filter(f => (f.typ === "foto" || f.typ === "luftbild") && f.bild);
     for (let i = 0; i < bilder.length; i += 2) { const b = bilder.slice(i, i + 2); teil.seiten.push(mitText({art: "bild", key: `bild:${t}:${i / 2}`, funde: b, n: 1, kicker: t, titel: b.length === 1 ? b[0].titel : t})); }
@@ -436,7 +537,10 @@ function seitenBauen() {
 function alleSeiten() {
   const liste = [];
   let nr = 1;
-  for (const x of seitenBauen()) for (const s of (x.seiten || [x])) { s.nr = nr; nr += s.n; liste.push(s); }
+  const alle = seitenBauen().flatMap(x => x.seiten || [x]);
+  // Gerade Seitenzahl, damit das Logo immer auf der letzten Seite steht
+  if (alle.reduce((a, s) => a + s.n, 0) % 2) alle.splice(alle.length - 1, 0, {art: "leer", key: "leer", n: 1});
+  for (const s of alle) { s.nr = nr; nr += s.n; liste.push(s); }
   return liste;
 }
 
@@ -449,22 +553,23 @@ function seiteHtml(s, gross) {
   const linien = k => Array.from({length: k}, (_, i) => `<div class="l" style="width:${70 + (i * 37) % 30}%"></div>`).join("");
   const text = t => gross ? `<p class="txt">${esc(t)}</p>` : linien(Math.max(2, Math.min(6, Math.round((t || "").length / 60))));
   const offen = s.funde && s.funde.some(offenerText) ? `<span class="warn">Text noch umschreiben</span>` : "";
-  const nr = n => `<span class="nr">${n}</span>`;
+  const nr = n => `<span class="nr${n % 2 ? "" : " li"}">${n}</span>`;
   switch (s.art) {
     case "titel": return [`<div class="seite voll" style="background-image:url('img/tranchot.jpg')"><div class="marke-t"><div class="k">1801 – heute</div><div class="t">Elsdorf</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
-    case "widmung": return [`<div class="seite mitte"><i>${esc(st.widmung)}</i>${nr(s.nr)}</div>`];
+    case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von Elsdorf" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
     case "steckbrief": {
-      const tab = s.funde.find(f => f.tabelle), w = s.funde.find(f => f.etikett === "Wappen");
-      return [`<div class="seite">${w ? `<img src="${esc(w.bild)}" alt="" class="wap">` : ""}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" style="width:100%;margin-top:6%"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+      const tab = s.funde.find(f => f.tabelle);
+      return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" class="kurve"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     }
     case "epoche":
     case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];
-    case "zeitleiste": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${["hist_dop-1970", "hist_dop-1998", "hist_dop-2010", "dop"].map(k => `<img src="img/${k}.jpg" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
-    case "liste": return [`<div class="seite">${offen}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.funde.map(f => `<div class="ein"><b>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}</b><span>${gross ? (f.typ === "kopf" && f.etikett ? `<em>${esc(f.etikett)}.</em> ` : "") + esc(fundText(f)) : `<span class="l" style="display:block;width:95%"></span><span class="l" style="display:block;width:70%"></span>`}</span></div>`).join("")}${nr(s.nr)}</div>`];
-    case "bild": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
-    case "notizen": return [`<div class="seite"><div class="t">Notizen</div>${Array.from({length: 9}, () => `<div class="l" style="background:#e6ddcc;height:1px;margin:9% 0"></div>`).join("")}${nr(s.nr)}</div>`];
+    case "zeitleiste": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${["hist_dop-1970", "hist_dop-1998", "hist_dop-2010", "dop"].map(k => `<img src="img/${k}.jpg" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+    case "liste": return [`<div class="seite">${offen}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.funde.map(f => `<div class="ein"><b>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}${f.forts ? " (Forts.)" : ""}</b><span>${gross ? (f.typ === "kopf" && f.etikett && !f.forts ? `<em>${esc(f.etikett)}.</em> ` : "") + esc(f.teiltext ?? fundText(f)) : `<span class="l" style="display:block;width:95%"></span><span class="l" style="display:block;width:70%"></span>`}</span></div>`).join("")}${nr(s.nr)}</div>`];
+    case "bild": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
+    case "leer": return [`<div class="seite"></div>`];
+    case "notizen": return [`<div class="seite fluss"><div class="t">Notizen</div>${Array.from({length: 9}, () => `<div class="nl"></div>`).join("")}${nr(s.nr)}</div>`];
     case "quellen": return [`<div class="seite"><div class="t">Quellen</div>${gross ? `<p class="txt">Karten: Geobasis NRW, dl-de/zero-2-0 und dl-de/by-2-0. Fotos und Luftbilder mit Urheber und Lizenz je Bild. Texte nach den Belegen der Fundkiste.</p>` : linien(10)}${nr(s.nr)}</div>`];
-    default: return [`<div class="seite mitte"><div><b style="font-size:1.6em">Unmapped</b><br>getunmapped.de</div>${nr(s.nr)}</div>`];
+    default: return [`<div class="seite mitte"><div><img src="img/logo-papier.svg" alt="Unmapped" class="logo-s"><div class="u">Gestaltet in der Ortsbuch-Werkstatt<br>getunmapped.de</div></div>${nr(s.nr)}</div>`];
   }
 }
 
@@ -689,7 +794,7 @@ let bu = {blatt: 0, ansicht: 0, blaetter: []};
 function einband() { return EINBAENDE.find(e => e.id === st.einband) || EINBAENDE[0]; }
 function einbandHtml(rueck) {
   const e = einband(), stil = e.art === "bild" ? `--ein:url('${e.bild}')` : `--ein:${e.farbe}`;
-  if (rueck) return `<div class="einband ${e.art}" style="${stil}"><div class="klein">getunmapped.de</div></div>`;
+  if (rueck) return `<div class="einband ${e.art}" style="${stil}"><div class="${e.art === "bild" ? "schild" : ""}"><img src="img/${e.art === "bild" || e.hell ? "logo-papier" : "logo-hell"}.svg" alt="Unmapped" class="logo-r"><div class="klein"${e.art === "bild" ? ' style="color:#2b2a26"' : ""}>getunmapped.de</div></div></div>`;
   const innen = `<div class="klein">1801 – heute</div><div class="linie"></div><div class="titel">Elsdorf</div><div class="unter">${esc(st.untertitel)}</div>`;
   return `<div class="einband ${e.art}${e.hell ? " hell" : ""}" style="${stil}">${e.art === "bild" ? `<div class="schild" style="color:#2b2a26">${innen}</div>` : `<div>${innen}</div>`}</div>`;
 }
@@ -698,11 +803,12 @@ function buehneBauen() {
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push({h, key: s.key}));
   const leer = {h: `<div class="seite bu-leer"></div>`, key: ""}, vorsatz = {h: `<div class="seite bu-vorsatz"></div>`, key: ""};
   const flaechen = [{h: einbandHtml(false), key: "titel"}, vorsatz, ...seiten];
-  if (flaechen.length % 2) flaechen.push(leer);
+  if (flaechen.length % 2) flaechen.splice(flaechen.length - 1, 0, leer);
   flaechen.push(vorsatz, {h: einbandHtml(true), key: ""});
   bu.blaetter = [];
   for (let i = 0; i < flaechen.length; i += 2) bu.blaetter.push([flaechen[i], flaechen[i + 1]]);
-  $("bu-buch").innerHTML = `<div class="bu-schatten" id="bu-schatten"></div>` + bu.blaetter.map((b, i) => `<div class="bu-blatt buchs${i && i < bu.blaetter.length - 1 ? " innen" : ""}" data-blatt="${i}"><div class="vorne">${b[0].h}</div><div class="hinten">${b[1].h}</div></div>`).join("");
+  $("bu-buch").className = "bu-buch bind-" + bindung().id;
+  $("bu-buch").innerHTML = `<div class="bu-schatten" id="bu-schatten"></div>${ringe()}` + bu.blaetter.map((b, i) => `<div class="bu-blatt buchs${i && i < bu.blaetter.length - 1 ? " innen" : ""}" data-blatt="${i}"><div class="vorne">${b[0].h}</div><div class="hinten">${b[1].h}</div></div>`).join("");
   bu.blatt = Math.min(bu.blatt, bu.blaetter.length);
   buehneZeigen();
 }
@@ -716,7 +822,7 @@ function buehneZeigen() {
   $("bu-schatten").style.left = hinten ? "0" : zu ? "50%" : "0"; $("bu-schatten").style.width = zu || hinten ? "50%" : "100%";
   $("bu-kamera").style.transform = ANSICHTEN[bu.ansicht][1];
   const links = bu.blaetter[bu.blatt - 1]?.[1], rechts = bu.blaetter[bu.blatt]?.[0];
-  const nrs = [links, rechts].map(f => f && (f.h.match(/class="nr">(\d+)</) || [])[1]).filter(Boolean);
+  const nrs = [links, rechts].map(f => f && (f.h.match(/class="nr[^"]*">(\d+)</) || [])[1]).filter(Boolean);
   $("bu-info").textContent = zu ? "Einband" : hinten ? "Rückseite" : nrs.length ? `Seite ${nrs.join("–")}` : "Vorsatz";
   bu.key = rechts?.key || links?.key || "";
   $("bu-bearbeiten").hidden = !bu.key;
@@ -725,7 +831,7 @@ function buehneZeigen() {
   $("bu-wahl").innerHTML = EINBAENDE.map(e => `<button data-einband="${e.id}" class="${e.id === einband().id ? "an" : ""}" style="--ein:${e.art === "bild" ? `url('${e.bild}')` : e.farbe}" title="${esc(e.name)}" aria-label="Einband ${esc(e.name)}"></button>`).join("");
 }
 function blaettern(d) { bu.blatt = Math.max(0, Math.min(bu.blaetter.length, bu.blatt + d)); buehneZeigen(); }
-function buehneAuf() { $("buehne").hidden = false; buehneBauen(); $("bu-vor").focus(); }
+function buehneAuf() { $("buehne").hidden = false; formWahl(); buehneBauen(); $("bu-vor").focus(); }
 let wisch = null;
 $("bu-tisch").addEventListener("pointerdown", e => { wisch = {x: e.clientX, t: Date.now()}; });
 $("bu-tisch").addEventListener("pointerup", e => {
@@ -740,7 +846,7 @@ let tb = {spread: 0, flaechen: []};
 function tischbuch(fokus) {
   const el = $("at-buch");
   if (!st.buch.length) {
-    el.className = "at-buch buchs zu"; tb.flaechen = [];
+    el.className = "at-buch buchs zu bind-" + bindung().id; tb.flaechen = [];
     el.innerHTML = `<div class="at-s at-rechts" data-tisch="zu">${einbandHtml(false)}</div>`;
     $("at-info").textContent = "Noch leer · leg Funde hinein";
     $("at-zurueck").disabled = $("at-vor").disabled = $("at-gross").disabled = true;
@@ -749,17 +855,17 @@ function tischbuch(fokus) {
   const P = [];
   for (const s of alleSeiten()) { const ids = (s.funde || []).map(f => f.id); seiteHtml(s, true).forEach(h => P.push({h, ids, key: s.key})); }
   const f = [{h: `<div class="seite bu-vorsatz"></div>`, ids: [], key: ""}, ...P];
-  if (f.length % 2) f.push({h: `<div class="seite bu-leer"></div>`, ids: [], key: ""});
+  if (f.length % 2) f.push({h: `<div class="seite bu-vorsatz"></div>`, ids: [], key: ""});
   tb.flaechen = f;
   let ziel = -1;
   if (fokus) { ziel = f.findIndex(x => x.ids.includes(fokus)); if (ziel >= 0) tb.spread = Math.floor(ziel / 2); }
   tb.spread = Math.max(0, Math.min(f.length / 2 - 1, tb.spread));
   const L = f[2 * tb.spread], R = f[2 * tb.spread + 1];
   const neu = i => i === ziel ? " neu" : "";
-  el.className = "at-buch buchs";
-  el.innerHTML = `<div class="at-s at-links${neu(2 * tb.spread)}" data-tisch="${esc(L.key)}">${L.h}</div><div class="at-s at-rechts${neu(2 * tb.spread + 1)}" data-tisch="${esc(R.key)}">${R.h}</div>`;
+  el.className = "at-buch buchs bind-" + bindung().id;
+  el.innerHTML = ringe() + `<div class="at-s at-links${neu(2 * tb.spread)}" data-tisch="${esc(L.key)}">${L.h}</div><div class="at-s at-rechts${neu(2 * tb.spread + 1)}" data-tisch="${esc(R.key)}">${R.h}</div>`;
   el.style.setProperty("--dicke", Math.min(10, 2 + Math.round(P.length / 5)) + "px");
-  const nrs = [L, R].map(x => (x.h.match(/class="nr">(\d+)</) || [])[1]).filter(Boolean);
+  const nrs = [L, R].map(x => (x.h.match(/class="nr[^"]*">(\d+)</) || [])[1]).filter(Boolean);
   $("at-info").textContent = `${nrs.length ? "Seite " + nrs.join("–") : "Vorsatz"} von ${seitenZaehlen()}`;
   $("at-zurueck").disabled = tb.spread === 0; $("at-vor").disabled = tb.spread >= f.length / 2 - 1; $("at-gross").disabled = false;
   return el.querySelector(".neu") || el;
@@ -787,6 +893,7 @@ function fliegen(von, id) {
 }
 
 function zeigePaket() {
+  formWahl();
   const s = seitenZaehlen();
   $("paket-text").textContent = st.buch.length ? `Dein Ortsbuch Elsdorf hat ${s} Seiten aus ${st.buch.length} Funden. Du bekommst druckfertige Dateien und kannst sie bei jeder Druckerei drucken lassen.` : "Leg zuerst ein paar Funde ins Buch.";
   $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
@@ -863,6 +970,13 @@ document.addEventListener("click", e => {
   if (b.id.startsWith("s-")) { geh(b.id.slice(2)); return; }
 });
 
+document.addEventListener("change", e => {
+  const id = e.target.id;
+  if (id === "bu-format" || id === "p-format") { st.format = e.target.value; formatSetzen(); }
+  else if (id === "bu-bindung" || id === "p-bindung") st.bindung = e.target.value;
+  else return;
+  alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
+});
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
@@ -880,7 +994,7 @@ fetch("data.json").then(r => r.json()).then(d => {
   st.buch = st.buch.filter(x => ids.has(x)); st.spaeter = st.spaeter.filter(x => ids.has(x));
   for (const t of THEMEN) if (!st.reihe.includes(t)) st.reihe.push(t);
   $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
-  const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } alles(); };
+  const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } formatSetzen(); alles(); document.fonts?.ready.then(() => { messCache.clear(); alles(); }); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }).catch(() => { $("wand").innerHTML = `<p class="leer">Die Funde konnten nicht geladen werden.</p>`; });
 }
