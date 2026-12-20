@@ -473,7 +473,7 @@ const EPOCHE_TEXT = {
 };
 const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
 const fundText = f => st.fundtexte[f.id] ?? f.text ?? "";
-const offenerText = f => istKuladig(f) && !st.fundtexte[f.id];
+const offenerText = f => istKuladig(f) && !f.eigenerText && !st.fundtexte[f.id];
 
 function stuecke(eintraege, grenze) {
   const teile = []; let s = [], z = 0;
