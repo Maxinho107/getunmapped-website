@@ -1,6 +1,7 @@
 import { codePruefen } from "./zugang.js";
 import { holen, umschreiben } from "./recherche.js";
 import { sonderseiten } from "./sonderseiten.js";
+import { kasseStarten, abholen, webhook } from "./kasse.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
 // Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
@@ -14,6 +15,7 @@ import Anthropic from "@anthropic-ai/sdk";
 const MODELL = "claude-haiku-5-5";  // günstigstes Modell (Max 20.12.2026)
 const MAX_NACHRICHTEN = 80;      // danach beginnt die Seite ein neues Gespräch
 const MAX_BYTES = 400_000;       // Gesprächsverlauf inklusive Werkzeug-Ergebnissen
+const MAX_KASSE_BYTES = 3_500_000; // Bestellung mit Buchstand (bei live gesammelten Orten samt Funden)
 
 const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort (der Name steht in jeder Nachricht unter „Stand“) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
@@ -71,6 +73,9 @@ function verlaufOk(nachrichten) {
 
 export default {
   async fetch(request, env) {
+    // Stripe-Webhook: kommt ohne Origin und wird über die Signatur geprüft
+    if (new URL(request.url).pathname === "/stripe-webhook" && request.method === "POST") return webhook(request, env);
+
     const herkunft = request.headers.get("Origin") || "";
     const kopf = kopfzeilen(env, herkunft);
     if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
@@ -78,9 +83,18 @@ export default {
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
 
     const roh = await request.text();
-    if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
+    if (roh.length > MAX_KASSE_BYTES) return fehler(413, "Die Anfrage ist zu groß.", kopf);
     let daten;
     try { daten = JSON.parse(roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+
+    // Kasse: Bestellung starten und nach der Zahlung abholen
+    if (daten.kasse !== undefined || daten.abholen !== undefined) {
+      const ipK = request.headers.get("CF-Connecting-IP") || "unbekannt";
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "k:" + ipK })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      const r = daten.kasse !== undefined ? await kasseStarten(daten, env, herkunft) : await abholen(daten.abholen, env);
+      return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+    }
+    if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
 
     // Live-Recherche: Datenabfragen an feste offene Quellen und KuLaDig-Texte neu formulieren
     const ip0 = request.headers.get("CF-Connecting-IP") || "unbekannt";
