@@ -304,6 +304,7 @@ body.am-tisch.bestellen-an{}
 /* Druckfassung */
 #druck{display:none}
 .be-fertig{margin-top:16px;padding:14px;border:1px solid var(--gold);border-radius:10px;background:var(--karte)}
+.be-zweit{margin-top:8px;background:transparent;color:var(--gold-tief);border:1px solid var(--gold)}
 .be-fertig h2{margin:0 0 6px}.be-fertig p{margin:0 0 10px}
 @media print{
   body.druckt{background:none!important;padding:0!important;margin:0}
@@ -316,6 +317,18 @@ body.am-tisch.bestellen-an{}
   .druck-in .seite{width:100%;height:100%;box-shadow:none!important;border-radius:0!important;aspect-ratio:auto}
   .druck-in .einband{border-radius:0;box-shadow:none}
 }
+.poster{position:absolute;inset:0;padding:3.2cm 3cm 2.6cm;display:flex;flex-direction:column;gap:1.6cm;background:#fbf7ef;color:#2b2a26;font-family:"EB Garamond",Georgia,serif}
+.poster header{text-align:center}
+.poster header .k{font:600 .55cm "Public Sans",sans-serif;letter-spacing:.25em;color:#9a7426;text-transform:uppercase}
+.poster h1{font-weight:500;font-size:3.6cm;line-height:1;margin:.3cm 0 .2cm}
+.poster header i{font-size:.95cm;color:#5b5446}
+.poster-raster{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1cm .9cm}
+.poster figure{margin:0;display:flex;flex-direction:column;gap:.25cm;min-height:0}
+.poster figure img{width:100%;flex:1;min-height:0;object-fit:cover;display:block}
+.poster figcaption{font-size:.6cm}.poster figcaption b{font-weight:600;color:#9a7426;margin-right:.2cm}
+.poster-text{grid-column:span 2;display:flex;flex-direction:column;justify-content:center;gap:.5cm;padding-left:.8cm}
+.poster-text p{font-size:.85cm;line-height:1.3;margin:0}.poster-text small{font:.4cm "Public Sans",sans-serif;color:#6b6458}
+.poster-logo{width:4.2cm;margin-top:.4cm}
 </style>
 </head>
 <body>
@@ -367,6 +380,7 @@ body.am-tisch.bestellen-an{}
       <h2>Dein Ortsbuch ist fertig</h2>
       <p>Prototyp: Hier sitzt später die Kasse. Jetzt geht es direkt zur Datei.</p>
       <button id="be-pdf" class="be-kasse">PDF speichern</button>
+      <button id="be-poster-pdf" class="be-kasse be-zweit" hidden>Poster-PDF speichern</button>
       <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder kommen dabei in Druckqualität, das dauert beim ersten Mal ein paar Sekunden.</p>
     </div>
   </div>
@@ -979,6 +993,12 @@ async function druckenPdf(knopf) {
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
+  await druckStarten(knopf, B, H, `Ortsbuch Elsdorf (${f.name})`);
+}
+
+// Gemeinsamer Ablauf: Seitengröße setzen, Druckbilder abwarten, Druckdialog öffnen
+async function druckStarten(knopf, B, H, dateiname) {
+  const d = $("druck");
   let st0 = document.getElementById("druck-seitenstil");
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
@@ -987,13 +1007,32 @@ async function druckenPdf(knopf) {
   await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
     ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
   await document.fonts?.ready;
-  const titel = document.title; document.title = `Ortsbuch Elsdorf (${f.name})`;
+  const titel = document.title; document.title = dateiname;
   document.body.classList.add("druckt");
   setTimeout(() => {
     window.print();
     document.title = titel; document.body.classList.remove("druckt");
     knopf.disabled = false; knopf.textContent = alt;
   }, 50);
+}
+
+// Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
+const POSTER_KARTEN = [
+  ["tranchot", "Um 1810", "Tranchot-Karte"], ["uraufnahme", "Um 1845", "Preußische Uraufnahme"], ["neuaufnahme", "Um 1900", "Preußische Neuaufnahme"],
+  ["hist_dop:1970", "1970", "Luftbild"], ["hist_dop:1998", "1998", "Luftbild"], ["hist_dop:2010", "2010", "Luftbild"], ["dop", "Heute", "Luftbild"]
+];
+function posterHtml() {
+  const DRUCK = new Set(D.druck || []);
+  const bild = k => { const n = (D.karten[k]?.bild || "").replace(/^img\/|\.jpg$/g, ""); return DRUCK.has(n) ? `img/druck/${n}.jpg` : `img/${n}.jpg`; };
+  const kacheln = POSTER_KARTEN.filter(([k]) => D.karten[k]).map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
+  return `<div class="poster"><header><div class="k">1801 – heute</div><h1>Elsdorf</h1><i>${esc(st.untertitel)}</i></header>
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>Sieben Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: Geobasis NRW, dl-de/zero-2-0</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+}
+async function posterPdf(knopf) {
+  const d = $("druck");
+  d.style.removeProperty("--pw");
+  d.innerHTML = `<div class="druck-seite"><div class="druck-in">${posterHtml()}</div></div>`;
+  await druckStarten(knopf, 42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, "Poster Elsdorf (A2)");
 }
 
 function zeigeBestellen() {
@@ -1021,7 +1060,7 @@ function zeigeBestellen() {
 <p class="be-summe">Gesamt: <b>${euro(summe)}</b></p>`;
   $("be-kasse").disabled = !n || offen.length > 0;
   if ($("be-kasse").disabled) $("be-fertig").hidden = true;
-  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : `Prototyp: Die Kasse kommt mit dem Shop.${st.poster ? " Das Poster-PDF kommt ebenfalls mit dem Shop." : ""}`;
+  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : "Prototyp: Die Kasse kommt mit dem Shop.";
 }
 
 // Inhaltsverzeichnis im Atelier: Kapitel aufschlagen, verschieben, herausnehmen
@@ -1108,8 +1147,9 @@ document.addEventListener("click", e => {
   if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; oeffneSeite(bu.key); } return; }
   if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
   if (b.id === "be-ansehen") { buehneAuf(); return; }
-  if (b.id === "be-kasse") { $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+  if (b.id === "be-kasse") { $("be-poster-pdf").hidden = !st.poster; $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
   if (b.id === "be-pdf") { druckenPdf(b); return; }
+  if (b.id === "be-poster-pdf") { posterPdf(b); return; }
   if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
   if (b.id === "inhalt-zu") { $("inhalt").hidden = true; return; }
   if (b.dataset.sprung) { if (b.dataset.bearbeiten) oeffneSeite(b.dataset.sprung); else springe(b.dataset.sprung); return; }
