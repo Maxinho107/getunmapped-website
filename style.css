@@ -163,3 +163,12 @@ body.confirm-page main { flex: 1; display: flex; align-items: center; }
 .confirm .pulse { animation: pulse 2.4s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
 @keyframes pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .confirm .pulse { animation: none; } }
+
+.beliebt { margin: 8px 0 0; font-size: 24px; }
+.videos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin: 20px 0 32px; }
+.video { display: block; text-decoration: none; background: var(--night-2); border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .2s; }
+.video:hover { box-shadow: inset 0 0 0 1.5px var(--teal); color: var(--paper); }
+.video img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; object-fit: cover; }
+.v-tag { display: block; padding: 12px 14px 0; font-size: 13px; font-weight: 600; letter-spacing: .04em; color: var(--gold); }
+.v-titel { display: block; padding: 4px 14px 16px; font-size: 17px; font-weight: 600; }
+@media (max-width: 900px) { .videos { grid-template-columns: repeat(2, 1fr); } }
