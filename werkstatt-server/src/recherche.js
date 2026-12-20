@@ -8,6 +8,8 @@ const ERLAUBT = [
   /^https:\/\/commons\.wikimedia\.org\/w\/api\.php\?action=query&/,
   /^https:\/\/www\.kuladig\.de\/api\/public\/Objekt\?/,
   /^https:\/\/api\.deutsche-digitale-bibliothek\.de\/2\/(search\/index\/search\/select\?|items\/[A-Z0-9]+\/view$)/,
+  /^https:\/\/(overpass\.kumi\.systems|overpass-api\.de)\/api\/interpreter\?data=/,
+  /^https:\/\/de\.wikipedia\.org\/w\/api\.php\?action=query&/,
   /^https:\/\/www\.landesarchiv-nrw\.de\/digitalisate\/[\w~\/.-]+\/mets\.xml$/,
 ];
 const MAX_ANTWORT = 3_000_000;
@@ -32,10 +34,10 @@ export async function holen(url, env) {
   return { status: 200, text, typ: r.headers.get("Content-Type") || "application/json" };
 }
 
-const UMSCHREIB_AUFTRAG = `Du formulierst Texte über Kulturdenkmäler für ein Heimatbuch neu. Die Vorlagen stammen aus KuLaDig und dürfen nicht wörtlich übernommen werden.
+const UMSCHREIB_AUFTRAG = `Du formulierst Texte über Orte und Kulturdenkmäler für ein Heimatbuch neu. Die Vorlagen stammen aus KuLaDig oder der Wikipedia und dürfen nicht wörtlich übernommen werden.
 Regeln:
 - Nutze nur Fakten, die in der Vorlage stehen. Füge nichts hinzu, keine Jahreszahlen, Namen oder Wertungen, die dort fehlen.
-- 2 bis 3 Sätze auf Deutsch, schlicht und warm, im Stil eines guten Heimatbuchs, ohne Superlative.
+- 2 bis 3 Sätze auf Deutsch (bei längeren Wikipedia-Abschnitten bis zu 5 Sätze, die wichtigsten Fakten), schlicht und warm, im Stil eines guten Heimatbuchs, ohne Superlative.
 - Satzbau und Wortwahl müssen deutlich anders sein als in der Vorlage.
 - Ist die Vorlage leer oder ohne Inhalt, gib für diese id einen leeren Text zurück.
 Antworte nur mit einem JSON-Objekt der Form {"<id>": "<neuer Text>", ...}.`;
@@ -46,7 +48,7 @@ export async function umschreiben(liste, env, client, modell) {
   for (const e of liste) {
     if (!e || !/^[\w.:-]{1,80}$/.test(String(e.id)) || typeof e.text !== "string") return { status: 400, daten: { fehler: "Ungültiger Eintrag" } };
     const alt = env.FUNDE ? await env.FUNDE.get("t:" + e.id) : null;
-    if (alt) texte[e.id] = alt; else offen.push({ id: String(e.id), titel: String(e.titel || "").slice(0, 200), text: e.text.slice(0, 1200) });
+    if (alt) texte[e.id] = alt; else offen.push({ id: String(e.id), titel: String(e.titel || "").slice(0, 200), text: e.text.slice(0, 1300) });
   }
   if (offen.length) {
     const antwort = await client.messages.create({

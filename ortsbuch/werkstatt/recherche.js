@@ -19,6 +19,35 @@ const Recherche = (() => {
     dop: {basis: WMS + "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     heute: {basis: "https://sgx.geodatenzentrum.de/wms_topplus_open", ebene: "web", format: "image/jpeg", zeit: "aktuell", titel: "Karte heute", laender: "alle", credit: `© BKG ${new Date().getFullYear()}, Datenquellen: sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html`, lizenz: "dl-de/by-2-0"},
   };
+  // Dienste, die in einem Land an die Stelle des Standarddienstes treten (gleicher Schlüssel, andere Quelle),
+  // und Dienste, die es nur in einzelnen Ländern gibt. Alle Adressen am 20.12.2026 per GetMap geprüft, CORS offen.
+  const LVERMGEO = (jahr = new Date().getFullYear()) => `©GeoBasis-DE / LVermGeoRP ${jahr}, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]`;
+  const RP = "https://geo4.service24.rlp.de/wms/";
+  const KARTEN_LAND = {
+    rp: {
+      tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
+      uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
+      dop: {basis: RP + "rp_dop20.fcgi", ebene: "rp_dop20", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+    },
+    he: {
+      dop: {basis: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows", ebene: "he_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["he"], credit: "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG)", lizenz: "frei nutzbar (§ 24 HVGG)"},
+    },
+    bb: {schmettau: null}, be: {schmettau: null}, hh: {hamburg1925: null, hamburg1960: null},
+  };
+  // Länderspezifische Zusatzkarten (eigener Schlüssel)
+  const SCHMETTAU = {basis: "https://isk.geobasis-bb.de/mapproxy/schmettau/service/wms", ebene: "schmettau", format: "image/png", zeit: "1767–1787", titel: "Schmettausches Kartenwerk", laender: ["bb", "be"], credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz (Digitales Schmettausches Kartenwerk, LGB Brandenburg)", lizenz: "dl-de/by-2-0"};
+  const HAMBURG = (jahrgang, zeit) => ({basis: "https://geodienste.hamburg.de/HH_WMS_Historische_Karte_1_5000", ebene: "jahrgang_" + jahrgang, format: "image/png", zeit, titel: "Historische Karte 1:5.000", laender: ["hh"], mind: 0.6, credit: "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)", lizenz: "dl-de/by-2-0"});
+  KARTEN_LAND.bb.schmettau = KARTEN_LAND.be.schmettau = SCHMETTAU;
+  KARTEN_LAND.hh.hamburg1925 = HAMBURG("1925-1930", "1925–1930");
+  KARTEN_LAND.hh.hamburg1960 = HAMBURG("1960-1970", "1960–1970");
+  KARTEN.schmettau = SCHMETTAU; KARTEN.hamburg1925 = KARTEN_LAND.hh.hamburg1925; KARTEN.hamburg1960 = KARTEN_LAND.hh.hamburg1960;
+  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch;
+  // Der passende Dienst für einen Schlüssel in einem Land (oder null)
+  const dienst = (k, land) => {
+    const e = KARTEN_LAND[land]?.[k] || KARTEN[k];
+    return e && (e.laender === "alle" || e.laender.includes(land)) ? e : null;
+  };
   const DOP_JAHRE = [[1970, 1972, 1975, 1968, 1965], [1998, 1997, 1999, 1996, 2000], [2010, 2009, 2011, 2008, 2012]];
   const VORSCHAU_PX = 640, DRUCK_PX = 2400;
 
@@ -78,7 +107,7 @@ const Recherche = (() => {
     return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(x => x.toFixed(6)).join(",");
   }
   function wmsUrl(k, ort, px, format) {
-    const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : KARTEN[k];
+    const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : dienst(k, ort.land);
     const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
       BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
     return e.basis + "?" + p;
@@ -234,6 +263,96 @@ const Recherche = (() => {
     return funde;
   }
 
+
+  // --- Deutsche Fotothek (über die Deutsche Digitale Bibliothek): historische Fotos, nur mit freier Lizenz ---
+  // Bilder liegen auf fotothek.slub-dresden.de nach festem Muster aus der Kennung (geprüft 20.12.2026).
+  // Nur Sachsen, damit gleichnamige Orte anderswo nicht vermischt werden.
+  const FREI = /creativecommons\.org\/(licenses\/by(-sa)?\/|publicdomain\/(zero|mark)\/)/;
+  const lizenzName = u => { const m = u.match(/licenses\/([a-z-]+)\/([\d.]+)/); return m ? `CC ${m[1].toUpperCase()} ${m[2]}` : /zero/.test(u) ? "CC0" : "gemeinfrei"; };
+  async function fotothek(ort) {
+    if (ort.land !== "sn") return [];
+    const namen = [ort.name, ...ort.teile.slice(0, 10)];
+    const q = `(${namen.map(n => `"${n}"`).join(" OR ")}) AND (Fotografie OR Ansicht OR Luftbild)`;
+    const d = (await holen(`${DDB}/2/search/index/search/select?` + new URLSearchParams({q, rows: 120, fl: "id,title,place_fct,license,affiliate_fct,provider_fct",
+      fq: "license:(*creativecommons* OR *publicdomain*)"}))).response.docs;
+    const passend = d.filter(x => (x.provider_fct || []).includes("Deutsche Fotothek") && FREI.test((x.license || [""])[0])
+      && (x.place_fct || []).some(p => namen.includes(p))).slice(0, 40);
+    const funde = [];
+    for (let i = 0; i < passend.length; i += 8) {
+      await Promise.all(passend.slice(i, i + 8).map(async x => {
+        try {
+          const v = (await holen(`${DDB}/2/items/${x.id}/view`)).item;
+          const m = (v.identifier || "").match(/(df_[a-z]+_(\d+))$/); if (!m) return;
+          const katalog = m[1].replace(/^df_/, "").replace(/_\d+$/, ""), nr = m[2];
+          const bild = `https://fotothek.slub-dresden.de/mids/df/${katalog}/${nr.slice(0, -3)}000/${m[1]}.jpg`;
+          const urheber = (x.affiliate_fct || []).filter(a => /^[^,]+, [^,]+$/.test(a))[0];
+          funde.push({typ: "foto", thema: "Alte Fotografien", etikett: "Archivfoto", titel: (v.title || x.title[0]).replace(/\s*:\s*/, ": ").slice(0, 120), jahr: "",
+            bild, druck: bild, bildlink: v.origin || "", link: v.origin || "",
+            quelle: "Deutsche Fotothek, SLUB Dresden" + (urheber ? `, Foto: ${urheber}` : ""), lizenz: lizenzName(x.license[0])});
+        } catch { /* einzelne Ausfälle überspringen */ }
+      }));
+    }
+    return funde;
+  }
+
+  // --- Straßennamen: Herkunft aus OpenStreetMap (name:etymology:wikidata), Namensgeber aus Wikidata ---
+  async function strassennamen(ort) {
+    const r = Math.min(4, Math.max(1.5, +ort.radius / 2)) * 1000;
+    const q = `[out:json][timeout:40];way(around:${r},${ort.lat},${ort.lon})["highway"]["name"]["name:etymology:wikidata"];out tags 400;`;
+    // Die öffentlichen Overpass-Server fallen gelegentlich aus (dann kommt HTML statt JSON): mehrere probieren
+    let o = null;
+    for (const host of ["https://overpass.kumi.systems", "https://overpass-api.de"]) {
+      try { o = await holen(`${host}/api/interpreter?data=` + encodeURIComponent(q)); if (o?.elements) break; } catch { o = null; }
+    }
+    if (!o?.elements) throw new Error("OpenStreetMap nicht erreichbar");
+    const nach = new Map();
+    for (const e of o.elements || []) {
+      const ids = (e.tags["name:etymology:wikidata"] || "").split(";").map(x => x.trim()).filter(x => /^Q\d+$/.test(x));
+      if (ids.length === 1 && !nach.has(e.tags.name)) nach.set(e.tags.name, ids[0]);
+    }
+    if (!nach.size) return [];
+    const ids = [...new Set(nach.values())].slice(0, 200);
+    const info = {};
+    for (const b of await sparql(`SELECT ?i ?l ?d ?mensch ?geb ?tod WHERE { VALUES ?i { ${ids.map(i => "wd:" + i).join(" ")} }
+  ?i rdfs:label ?l FILTER(LANG(?l)="de") OPTIONAL { ?i schema:description ?d FILTER(LANG(?d)="de") }
+  OPTIONAL { ?i wdt:P31 ?mensch FILTER(?mensch = wd:Q5) } OPTIONAL { ?i wdt:P569 ?geb } OPTIONAL { ?i wdt:P570 ?tod } }`))
+      info[wert(b, "i").split("/").pop()] = {l: wert(b, "l"), d: wert(b, "d"), mensch: !!b.mensch, geb: wert(b, "geb").slice(0, 4), tod: wert(b, "tod").slice(0, 4)};
+    const funde = [];
+    // Menschen zuerst: Sie geben der Straße die besten Geschichten
+    const liste = [...nach.entries()].filter(([, q2]) => info[q2]).sort((a, b) => (info[b[1]].mensch - info[a[1]].mensch) || a[0].localeCompare(b[0], "de"));
+    for (const [strasse, q2] of liste.slice(0, 60)) {
+      const i = info[q2], jahre = i.geb ? ` (${i.geb}${i.tod ? "–" + i.tod : ""})` : "";
+      // Nur Fakten aus den Quellen, kurze feste Satzmuster
+      const text = i.mensch ? `Die ${strasse} ist nach ${i.l}${jahre} benannt${i.d ? ": " + i.d.replace(/\s*\(\d{3,4}\s*[-–]\s*\d{3,4}\)\s*$/, "").replace(/^./, c => c.toUpperCase()) + "." : "."}`
+        : `Der Name ${strasse} geht zurück auf „${i.l}“${i.d ? " (" + i.d + ")" : ""}.`;
+      funde.push({typ: "geschichte", thema: "Straßennamen und ihre Herkunft", etikett: i.mensch ? "Namensgeber" : "Namensherkunft", titel: strasse, text,
+        quelle: "OpenStreetMap-Mitwirkende (name:etymology), Wikidata", lizenz: "ODbL (Zuordnung), CC0 (Daten)", link: "https://www.wikidata.org/wiki/" + q2});
+    }
+    return funde;
+  }
+
+  // --- Wikipedia: Abschnitte zum Ort; Text wird vom Server neu formuliert (CC BY-SA, keine wörtliche Übernahme) ---
+  const WIKI_ABSCHNITTE = [["Geschichte", "Geschichte"], ["Name", "Der Ortsname"], ["Namensherkunft", "Der Ortsname"], ["Etymologie", "Der Ortsname"],
+    ["Geographie", "Lage und Landschaft"], ["Geografie", "Lage und Landschaft"], ["Wirtschaft", "Wirtschaft und Arbeit"], ["Religion", "Glaube und Kirchen"], ["Sehenswürdigkeiten", "Was es zu sehen gibt"]];
+  async function wikipedia(ort) {
+    const t = (await sparql(`SELECT ?a WHERE { ?a schema:about wd:${ort.q}; schema:isPartOf <https://de.wikipedia.org/> }`))[0];
+    if (!t) return [];
+    const titel = decodeURIComponent(wert(t, "a").split("/wiki/").pop()), seite = "https://de.wikipedia.org/wiki/" + wert(t, "a").split("/wiki/").pop();
+    const d = await holen("https://de.wikipedia.org/w/api.php?" + new URLSearchParams({action: "query", format: "json", prop: "extracts", explaintext: 1, exsectionformat: "wiki", redirects: 1, titles: titel.replace(/_/g, " ")}));
+    const text = Object.values(d.query?.pages || {})[0]?.extract || "";
+    const teile = text.split(/\n(?===+ [^=\n]+ ==+\n)/), funde = [], schon = new Set();
+    for (const tl of teile) {
+      const m = tl.match(/^(=+) ([^=\n]+) =+\n([\s\S]*)$/); if (!m || m[1].length !== 2) continue;
+      const hit = WIKI_ABSCHNITTE.find(([k]) => m[2].trim().startsWith(k)); if (!hit || schon.has(hit[1])) continue;
+      const inhalt = m[3].replace(/\n=+ [^\n]+ =+\n/g, "\n").replace(/\s+/g, " ").trim().slice(0, 1200);
+      if (inhalt.length < 80) continue;
+      schon.add(hit[1]);
+      funde.push({typ: "geschichte", thema: hit[1] === "Geschichte" ? "Geschichte des Ortes" : "Der Ort im Überblick", etikett: "Wikipedia", titel: `${hit[1]}: ${ort.name}`, text: inhalt,
+        wiki: `w:${ort.q}:${hit[0]}`, quelle: "Wikipedia", lizenz: "Text: Unmapped, Fakten nach Wikipedia (CC BY-SA 4.0)", link: seite});
+    }
+    return funde;
+  }
+
   // Bildlizenzen über die Commons-API. Ohne geklärte Lizenz kommt ein Foto nicht in die Kiste.
   async function lizenzen(dateien) {
     const out = {}, liste = [...new Set(dateien)];
@@ -254,17 +373,16 @@ const Recherche = (() => {
 
   async function karten(ort) {
     const ergebnis = {};
-    const passt = k => KARTEN[k].laender === "alle" || KARTEN[k].laender.includes(ort.land);
-    await Promise.all(Object.keys(KARTEN).filter(passt).map(async k => {
-      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= 0.9) ergebnis[k] = 1;
+    await Promise.all(Object.keys(KARTEN).filter(k => dienst(k, ort.land)).map(async k => {
+      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= (dienst(k, ort.land).mind || 0.9)) ergebnis[k] = 1;
     }));
     if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
     }
-    const reihe = ["tranchot", "uraufnahme", "neuaufnahme", "messtisch", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
+    const reihe = ["schmettau", "tranchot", "bayerisch", "uraufnahme", "neuaufnahme", "hamburg1925", "messtisch", "hamburg1960", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
     const out = {};
     for (const k of reihe) if (ergebnis[k]) {
-      const jahr = k.split(":")[1], e = KARTEN[k] || {};
+      const jahr = k.split(":")[1], e = dienst(k, ort.land) || {};
       out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit,
         credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
@@ -277,13 +395,13 @@ const Recherche = (() => {
 
   // KuLaDig-Texte dürfen nicht wörtlich ins Buch: der Server lässt sie neu formulieren
   async function umschreiben(funde, melden) {
-    const offen = funde.filter(f => f.kuladig && !f.eigenerText);
+    const offen = funde.filter(f => (f.kuladig || f.wiki) && !f.eigenerText);
     for (let i = 0; i < offen.length; i += 10) {
       const teil = offen.slice(i, i + 10);
       const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({umschreiben: teil.map(f => ({id: String(f.kuladig), titel: f.titel, text: f.text}))})}).catch(() => null);
+        body: JSON.stringify({umschreiben: teil.map(f => ({id: String(f.kuladig || f.wiki), titel: f.titel, text: f.text, quelle: f.wiki ? "wikipedia" : "kuladig"}))})}).catch(() => null);
       const d = r?.ok ? await r.json() : {};
-      for (const f of teil) if (d.texte?.[f.kuladig]) { f.text = d.texte[f.kuladig]; f.eigenerText = true; }
+      for (const f of teil) { const id = String(f.kuladig || f.wiki); if (d.texte?.[id]) { f.text = d.texte[id]; f.eigenerText = true; } }
       melden?.(`Texte in eigenen Worten: ${Math.min(i + 10, offen.length)} von ${offen.length}`);
     }
   }
@@ -302,16 +420,19 @@ const Recherche = (() => {
       if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
       funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : e === "dop" ? "Luftbild" : "Karte",
-        titel: e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : KARTEN[k].zeit,
-        text: `${e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        titel: e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : dienst(k, ort.land).zeit,
+        text: `${e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
         link: K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
     }
-    if (K.uraufnahme) funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
+    if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
       text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
     await schritt("Zahlen und Wappen aus Wikidata", () => steckbrief(ort));
     await schritt("Bauwerke, Fotos und Menschen aus dem Ort", () => wikidata(ort));
     await schritt("Geschichten aus KuLaDig", () => kuladig(ort));
     await schritt("Luftbilder im Landesarchiv", () => luftbilder(ort, melden));
+    await schritt("Alte Fotografien (Deutsche Fotothek)", () => fotothek(ort));
+    await schritt("Straßennamen und ihre Herkunft", () => strassennamen(ort));
+    await schritt("Geschichte aus der Wikipedia", () => wikipedia(ort));
     melden("Bildrechte prüfen");
     const L = await lizenzen(funde.filter(f => f.commons).map(f => f.commons)).catch(() => ({}));
     const fertig = [];
@@ -329,11 +450,11 @@ const Recherche = (() => {
       fertig.push(f);
     }
     await umschreiben(fertig, melden);
-    const geschichten = fertig.filter(f => !f.kuladig || f.eigenerText);
-    geschichten.forEach(f => delete f.kuladig);
-    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.tranchot ? "1801 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
+    const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
+    geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
+    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.schmettau ? "1767 – heute" : K.tranchot ? "1801 – heute" : K.bayerisch ? "1836 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.hamburg1925 ? "1925 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
       titelkarte: Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm};
+  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, strassennamen, wikipedia}};
 })();

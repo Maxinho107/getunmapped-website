@@ -469,7 +469,7 @@ body.am-tisch.bestellen-an{}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zahlFmt = n => n.toLocaleString("de-DE");
-const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
+const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Geschichte des Ortes","Der Ort im Überblick","Alte Fotografien","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
 // Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
@@ -512,7 +512,7 @@ window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 // Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
 const PREIS = {buch: 9.90, buchSpaeter: 14.90, poster: 4.90};
 const euro = x => x.toFixed(2).replace(".", ",") + " €";
-const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
+const EPOCHE = {schmettau: "Um 1780", bayerisch: "Um 1840", hamburg1925: "Um 1928", hamburg1960: "Um 1965", tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
 
 function verlaufSvg(reihe) {
   const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
@@ -576,11 +576,15 @@ function zeigeKi() {
 
 // --- Buch: dieselbe feste Zuordnung wie auswahl_zu_bauplan.py ---
 const EPOCHE_TEXT = {
+  schmettau: "Das Schmettausche Kartenwerk entstand zwischen 1767 und 1787 im Maßstab 1:50.000. Die handgezeichneten Blätter zeigen Dörfer, Wege, Wälder und Gewässer vor der Industrialisierung.",
+  bayerisch: "Die bayerische Landesaufnahme der Pfalz entstand zwischen 1836 und 1841. Sie zeigt Dörfer, Wege, Wälder und Weinberge vor dem Bau der Eisenbahn.",
+  hamburg1925: "Die Hamburger Karte im Maßstab 1:5.000 aus den Jahren 1925 bis 1930 zeigt Straßen, Häuser und Kanäle so genau wie ein Stadtplan.",
+  hamburg1960: "Die Hamburger Karte im Maßstab 1:5.000 aus den Jahren 1960 bis 1970 zeigt den Wiederaufbau nach dem Krieg.",
   tranchot: "Französische Ingenieure unter Jean Joseph Tranchot begannen 1801, das Rheinland zu vermessen. Nach 1815 setzten preußische Offiziere unter Karl von Müffling die Arbeit fort.",
   uraufnahme: "Die Preußische Uraufnahme entstand zwischen 1836 und 1850. Sie ist farbig: Grün für Gärten und Wiesen, Braun für Wege, gepunktet die Heide.",
   neuaufnahme: "Die Preußische Neuaufnahme entstand zwischen 1891 und 1912. Sie zeigt Bahnlinien, Ziegeleien und das neue Netz aus geraden Feldwegen.",
   messtisch: "Das Messtischblatt im Maßstab 1:25.000 war die genaue Landkarte der ersten Hälfte des 20. Jahrhunderts. Es zeigt Wege, Häuser, Wald und Gewässer so, wie sie damals vermessen wurden.",
-  dop: "Das aktuelle Luftbild von Geobasis NRW.",
+  dop: "Das aktuelle Luftbild der Landesvermessung, aufgenommen aus dem Flugzeug.",
   heute: "Die heutige Karte des Bundesamts für Kartographie und Geodäsie zeigt denselben Ausschnitt."
 };
 const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
@@ -716,7 +720,7 @@ function seiteHtml(s, gross) {
     case "bild": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
     case "leer": return [`<div class="seite"></div>`];
     case "notizen": return [`<div class="seite fluss"><div class="t">Notizen</div>${Array.from({length: 9}, () => `<div class="nl"></div>`).join("")}${nr(s.nr)}</div>`];
-    case "quellen": return [`<div class="seite"><div class="t">Quellen</div>${gross ? `<p class="txt">Karten: Geobasis NRW, dl-de/zero-2-0 und dl-de/by-2-0. Fotos und Luftbilder mit Urheber und Lizenz je Bild. Texte nach den Belegen der Fundkiste.</p>` : linien(10)}${nr(s.nr)}</div>`];
+    case "quellen": return [`<div class="seite"><div class="t">Quellen</div>${gross ? `<p class="txt">Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten || {}).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}. Fotos und Luftbilder mit Urheber und Lizenz je Bild. Texte nach den Belegen der Fundkiste.</p>` : linien(10)}${nr(s.nr)}</div>`];
     default: return [`<div class="seite mitte"><div><img src="img/logo-papier.svg" alt="Unmapped" class="logo-s"><div class="u">Gestaltet in der Ortsbuch-Werkstatt<br>getunmapped.de</div></div>${nr(s.nr)}</div>`];
   }
 }
@@ -1133,7 +1137,7 @@ async function druckStarten(knopf, B, H, dateiname) {
 }
 
 // Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
-const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
+const POSTER_NAMEN = {schmettau: ["Um 1780", "Schmettausches Kartenwerk"], bayerisch: ["Um 1840", "Bayerische Uraufnahme"], hamburg1925: ["Um 1928", "Historische Karte 1:5.000"], hamburg1960: ["Um 1965", "Historische Karte 1:5.000"], tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
 const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
 function posterHtml() {
   const bild = k => druckUrl(kartenBild(k));
@@ -1332,7 +1336,7 @@ function ortsSuche() {
   liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
   feld.focus();
 }
-const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Bildrechte prüfen", "Texte in eigenen Worten"];
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
 async function liveSammeln() {
   const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
   if (!eintrag) throw new Error("unbekannt");
