@@ -1,0 +1,333 @@
+// Live-Recherche der Ortsbuch-Werkstatt: sammelt für einen Ort in NRW alles, was offene
+// Quellen kennen, und baut daraus dieselben Daten wie eine vorbereitete data.json.
+//
+// Datenabfragen laufen über den Werkstatt-Server (Zwischenspeicher, keine IP des Nutzers
+// bei den Archiven). Bilder lädt der Browser direkt bei den Archiven (Geobasis NRW,
+// Wikimedia Commons, Landesarchiv NRW). Fakten kommen nur aus den Quellen.
+// Vorlage: ortsbuch/werkzeug/fundkiste.py und werkstatt_daten.py im Workspace-Repo.
+"use strict";
+
+const Recherche = (() => {
+  const WMS = "https://www.wms.nrw.de/geobasis/";
+  const KARTEN = {
+    tranchot: {dienst: "wms_nw_tranchot", ebene: "nw_tranchot", format: "image/png", zeit: "1801–1828", titel: "Tranchot-Karte"},
+    uraufnahme: {dienst: "wms_nw_uraufnahme", ebene: "nw_uraufnahme_rw", format: "image/png", zeit: "1836–1850", titel: "Preußische Uraufnahme"},
+    neuaufnahme: {dienst: "wms_nw_neuaufnahme", ebene: "nw_neuaufnahme", format: "image/png", zeit: "1891–1912", titel: "Preußische Neuaufnahme"},
+    dop: {dienst: "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute"},
+  };
+  const DOP_JAHRE = [[1970, 1972, 1975, 1968, 1965], [1998, 1997, 1999, 1996, 2000], [2010, 2009, 2011, 2008, 2012]];
+  const VORSCHAU_PX = 640, DRUCK_PX = 2400;
+
+  const THEMEN = [
+    ["Gräber und Erinnerung", ["friedhof", "grab", "gedenk", "mahnmal"]],
+    ["Kirchen und Kapellen", ["kirche", "kapelle", "kloster", "pfarr", "kreuz", "bildstock"]],
+    ["Bahn und Straßen", ["bahn", "haltepunkt", "kleinbahn", "straße", "autobahn", "brücke", "trasse"]],
+    ["Tagebau und Landschaft", ["tagebau", "bagger", "absetzer", "bandanlage", "rekultivierung", "forst", "wald", "streuobst", "landschaft", "terra nova", "sophienhöhe", "bandschleife"]],
+    ["Burgen, Höfe und Häuser", ["burg", "schloss", "herrenhaus", "hof", "rittergut", "villa", "haus", "fachwerk"]],
+    ["Wirtschaft und Arbeit", ["zucker", "fabrik", "mühle", "brauerei", "ziegelei", "industrie", "wasserwerk"]],
+    ["Ortsteile und Ortsbild", ["ortsteil", "ortschaft", "dorf", "stadt", "siedlung", "gemeinde", "ortskern", "kulturlandschaftsbereich"]],
+  ];
+  const thema = (...texte) => {
+    for (const t of texte) { const s = (t || "").toLowerCase(); for (const [n, w] of THEMEN) if (w.some(x => s.includes(x))) return n; }
+    return "Weitere Funde";
+  };
+  const zahl = x => Math.round(+x).toLocaleString("de-DE");
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wortIn = (wort, text) => new RegExp(`(^|[^\\p{L}])${reEsc(wort)}($|[^\\p{L}])`, "u").test(text);
+
+  function abstandKm(lat1, lon1, lat2, lon2) {
+    const r = Math.PI / 180, dp = (lat2 - lat1) * r, dl = (lon2 - lon1) * r;
+    const a = Math.sin(dp / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dl / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.sqrt(a));
+  }
+
+  // --- Commons: Vorschau über Standardbreiten (andere Breiten liefert Wikimedia nicht aus) ---
+  function md5(s) { // kleine MD5 für die Commons-Pfade (a/ab/Datei)
+    const k = [], r = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+    for (let i = 0; i < 64; i++) k[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32) >>> 0;
+    const b = new TextEncoder().encode(s), n = ((b.length + 8 >> 6) + 1) * 16, w = new Uint32Array(n);
+    for (let i = 0; i < b.length; i++) w[i >> 2] |= b[i] << (i % 4 * 8);
+    w[b.length >> 2] |= 0x80 << (b.length % 4 * 8); w[n - 2] = b.length * 8;
+    let [a0, b0, c0, d0] = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    for (let j = 0; j < n; j += 16) {
+      let [A, B, C, D] = [a0, b0, c0, d0];
+      for (let i = 0; i < 64; i++) {
+        let F, g;
+        if (i < 16) { F = (B & C) | (~B & D); g = i; } else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) % 16; }
+        else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) % 16; } else { F = C ^ (B | ~D); g = 7 * i % 16; }
+        F = (F + A + k[i] + w[j + g]) >>> 0; A = D; D = C; C = B;
+        const s2 = r[(i >> 4) * 4 + i % 4]; B = (B + ((F << s2) | (F >>> (32 - s2)))) >>> 0;
+      }
+      a0 = (a0 + A) >>> 0; b0 = (b0 + B) >>> 0; c0 = (c0 + C) >>> 0; d0 = (d0 + D) >>> 0;
+    }
+    return [a0, b0, c0, d0].map(x => [0, 8, 16, 24].map(s2 => ((x >>> s2) & 255).toString(16).padStart(2, "0")).join("")).join("");
+  }
+  function commonsThumb(datei, breite = 500) {
+    const name = datei.replace(/ /g, "_"), h = md5(name), q = encodeURIComponent(name);
+    const endung = /\.(svg|tiff?)$/i.test(name) ? ".png" : "";
+    return `https://thumb.wikimedia.org/wikipedia/commons/thumb/${h[0]}/${h.slice(0, 2)}/${q}/${breite}px-${q}${endung}`;
+  }
+
+  // --- Karten: WMS-Ausschnitt um den Ort ---
+  function bbox(lon, lat, breiteM) {
+    const dLon = breiteM / (111320 * Math.cos(lat * Math.PI / 180)) / 2, dLat = breiteM / 110540 / 2;
+    return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(x => x.toFixed(6)).join(",");
+  }
+  function wmsUrl(k, ort, px, format) {
+    const e = k.startsWith("hist_dop:") ? {dienst: "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : KARTEN[k];
+    const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
+      BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
+    return WMS + e.dienst + "?" + p;
+  }
+  // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
+  function abdeckung(url) {
+    return new Promise(fertig => {
+      const img = new Image(); img.crossOrigin = "anonymous";
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas"); c.width = 48; c.height = 48;
+          const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 48, 48); x.drawImage(img, 0, 0, 48, 48);
+          const d = x.getImageData(0, 0, 48, 48).data; let n = 0;
+          for (let i = 0; i < d.length; i += 4) if (Math.min(d[i], d[i + 1], d[i + 2]) < 250) n++;
+          fertig(n / (48 * 48));
+        } catch { fertig(0); }
+      };
+      img.onerror = () => fertig(0);
+      img.src = url;
+    });
+  }
+
+  // --- Datenabfragen über den Werkstatt-Server ---
+  let SERVER = "";
+  async function holen(url, art = "json") {
+    for (let versuch = 0; versuch < 3; versuch++) {
+      const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({holen: url})}).catch(() => null);
+      if (r?.ok) return art === "json" ? r.json() : r.text();
+      if (r && r.status !== 429 && r.status < 500) throw new Error("Abfrage abgelehnt: " + r.status);
+      await new Promise(w => setTimeout(w, 1500 * (versuch + 1)));
+    }
+    throw new Error("Quelle nicht erreichbar");
+  }
+  const sparql = q => holen("https://query.wikidata.org/sparql?format=json&query=" + encodeURIComponent(q)).then(d => d.results.bindings);
+  const wert = (b, k) => b[k]?.value || "";
+
+  // --- Quellen ---
+  async function steckbrief(ort) {
+    const w = {};
+    for (const b of await sparql(`SELECT ?prop ?wert ?zeit ?wertL WHERE {
+  VALUES ?prop { wdt:P1082 wdt:P2046 wdt:P2044 wdt:P281 wdt:P439 wdt:P131 wdt:P625 wdt:P94 }
+  BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop")) AS ?pp) BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop/statement")) AS ?ps)
+  wd:${ort.q} ?pp ?s. ?s ?ps ?wert; wikibase:rank ?rang.
+  FILTER(?rang != wikibase:DeprecatedRank) FILTER NOT EXISTS { ?s pq:P582 ?ende }
+  OPTIONAL { ?s pq:P585 ?zeit } OPTIONAL { ?wert rdfs:label ?wertL FILTER(LANG(?wertL)="de") } }`))
+      (w[wert(b, "prop").split("/").pop()] ||= []).push([wert(b, "wert"), wert(b, "zeit"), wert(b, "wertL")]);
+    const zeilen = [], link = "https://www.wikidata.org/wiki/" + ort.q, funde = [];
+    const reihe = [...new Map((w.P1082 || []).filter(x => x[1]).map(x => [x[1].slice(0, 4), Math.round(+x[0])])).entries()].sort();
+    if (reihe.length) zeilen.push(["Einwohner", `${zahl(reihe.at(-1)[1])} (Stand ${reihe.at(-1)[0]})`]);
+    const fl = (w.P2046 || []).map(x => +x[0]).sort((a, b) => a - b).at(-1);
+    if (fl) { zeilen.push(["Fläche", fl.toFixed(2).replace(".", ",") + " km²"]); if (reihe.length) zeilen.push(["Einwohner je km²", zahl(reihe.at(-1)[1] / fl)]); }
+    if (w.P2044) zeilen.push(["Höhe", zahl(w.P2044[0][0]) + " m über NHN"]);
+    zeilen.push(["Lage", `${ort.lat.toFixed(4)}° N, ${ort.lon.toFixed(4)}° O`.replace(/\./g, ",")]);
+    const kreise = [...new Set((w.P131 || []).map(x => x[2]).filter(Boolean))];
+    if (kreise.length === 1) zeilen.push(["Gehört zu", kreise[0]]);
+    if (w.P281) zeilen.push(["Postleitzahl", w.P281[0][0]]);
+    if (w.P439) zeilen.push(["Gemeindeschlüssel", w.P439[0][0]]);
+    funde.push({typ: "zahlen", thema: "Steckbrief", etikett: "Tabelle", titel: `${ort.name} in Zahlen`, tabelle: zeilen, quelle: "Wikidata", lizenz: "CC0 (Daten)", link});
+    if (reihe.length > 5) {
+      const hoch = reihe.reduce((a, b) => b[1] > a[1] ? b : a);
+      funde.push({typ: "zahlen", thema: "Steckbrief", etikett: "Verlauf", titel: `Einwohner ${reihe[0][0]} bis ${reihe.at(-1)[0]}`, reihe,
+        text: `Höchststand ${zahl(hoch[1])} im Jahr ${hoch[0]}.`, quelle: "Wikidata (amtliche Fortschreibung)", lizenz: "CC0 (Daten)", link});
+    }
+    if (w.P94) {
+      const datei = decodeURIComponent(w.P94[0][0].split("/").pop());
+      funde.push({typ: "foto", thema: "Steckbrief", etikett: "Wappen", titel: `Wappen von ${ort.name}`, vorschau: commonsThumb(datei, 250), commons: datei, quelle: "Wikimedia Commons", link});
+    }
+    return funde;
+  }
+
+  async function wikidata(ort) {
+    const um = `SERVICE wikibase:around { ?%v wdt:P625 ?k. bd:serviceParam wikibase:center "Point(${ort.lon} ${ort.lat})"^^geo:wktLiteral; wikibase:radius "${ort.radius}". }`;
+    const [orte, personen] = await Promise.all([
+      sparql(`SELECT ?i ?l ?d ?bild ?k (SAMPLE(?tl) AS ?typ) WHERE { ${um.replace("%v", "i")}
+  ?i wdt:P18 ?bild. ?i rdfs:label ?l FILTER(LANG(?l)="de") OPTIONAL { ?i schema:description ?d FILTER(LANG(?d)="de") }
+  OPTIONAL { ?i wdt:P31 ?t. ?t rdfs:label ?tl FILTER(LANG(?tl)="de") } } GROUP BY ?i ?l ?d ?bild ?k LIMIT 200`),
+      sparql(`SELECT ?p ?l ?d ?geb ?ort ?bild WHERE { ${um.replace("%v", "o")}
+  ?p wdt:P19 ?o. ?p rdfs:label ?l FILTER(LANG(?l)="de") ?o rdfs:label ?ort FILTER(LANG(?ort)="de")
+  OPTIONAL { ?p wdt:P569 ?geb } OPTIONAL { ?p schema:description ?d FILTER(LANG(?d)="de") } OPTIONAL { ?p wdt:P18 ?bild } } LIMIT 400`),
+    ]);
+    const funde = [], gesehen = new Set();
+    for (const b of orte) {
+      const [lon, lat] = wert(b, "k").match(/[-\d.]+/g).map(Number);
+      if (abstandKm(ort.lat, ort.lon, lat, lon) > ort.fotoRadius || gesehen.has(b.i.value)) continue;
+      gesehen.add(b.i.value);
+      const datei = decodeURIComponent(wert(b, "bild").split("/").pop()), typ = wert(b, "typ");
+      funde.push({typ: "foto", thema: thema(typ, wert(b, "l"), wert(b, "d")), etikett: typ || "Foto", titel: wert(b, "l"), text: wert(b, "d"),
+        vorschau: commonsThumb(datei), commons: datei, quelle: "Wikidata / Wikimedia Commons", link: b.i.value});
+    }
+    const namen = [ort.name, ...ort.teile];
+    for (const b of personen) {
+      // Nur Menschen aus dem Ort selbst, nicht aus Nachbarorten im Umkreis
+      if (gesehen.has(b.p.value) || !namen.some(n => wortIn(n, wert(b, "ort")))) continue;
+      gesehen.add(b.p.value);
+      const jahr = wert(b, "geb").slice(0, 4), f = {typ: "kopf", thema: "Menschen aus dem Ort", etikett: jahr ? "geboren " + jahr : "Mensch",
+        titel: wert(b, "l"), jahr, text: `${wert(b, "d")} (geboren in ${wert(b, "ort")})`.trim(), quelle: "Wikidata", lizenz: "CC0 (Daten)", link: b.p.value};
+      if (b.bild) { const datei = decodeURIComponent(b.bild.value.split("/").pop()); f.vorschau = commonsThumb(datei); f.commons = datei; }
+      funde.push(f);
+    }
+    return funde;
+  }
+
+  async function kuladig(ort) {
+    const funde = new Map();
+    await Promise.all([ort.name, ...ort.teile.slice(0, 15)].map(async name => {
+      const d = await holen("https://www.kuladig.de/api/public/Objekt?Suchtext=" + encodeURIComponent(name)).catch(() => ({}));
+      for (const e of d.Ergebnis || []) {
+        const k = e.Punktkoordinate?.coordinates;
+        if (!k || abstandKm(ort.lat, ort.lon, k[1], k[0]) > ort.fotoRadius || funde.has(e.Id)) continue;
+        funde.set(e.Id, {typ: "geschichte", thema: thema(e.Name, e.Beschreibung), etikett: "Kulturlandschaft", titel: e.Name,
+          text: (e.Beschreibung || "").slice(0, 600), quelle: "KuLaDig (LVR)", lizenz: "Text: Unmapped, Fakten nach KuLaDig (LVR)",
+          link: "https://www.kuladig.de/Objektansicht/" + e.Id, kuladig: e.Id});
+      }
+    }));
+    return [...funde.values()];
+  }
+
+  const DDB = "https://api.deutsche-digitale-bibliothek.de";
+  async function luftbilder(ort, melden) {
+    const namen = [ort.name, ...ort.teile];
+    const q = `(${namen.map(n => `"${n}"`).join(" OR ")}) AND (Luftbild OR Schrägluftbild OR Hansa)`;
+    const docs = (await holen(`${DDB}/2/search/index/search/select?` + new URLSearchParams({q, rows: 150, fl: "id,title,provider_fct"}))).response.docs;
+    const passend = docs.filter(x => {
+      const titel = (x.title || [""])[0], anbieter = (x.provider_fct || []).join(" ");
+      return namen.some(n => new RegExp(`^${reEsc(n)}(\\b|[^\\p{L}])`, "u").test(titel)) && /Landesarchiv|Archive in NRW/.test(anbieter);
+    }).slice(0, 60);
+    const funde = [];
+    let n = 0;
+    for (let i = 0; i < passend.length; i += 6) {
+      await Promise.all(passend.slice(i, i + 6).map(async x => {
+        try {
+          const v = (await holen(`${DDB}/2/items/${x.id}/view`)).item;
+          const viewer = v.viewers?.viewer?.[0]?.url;
+          if (!viewer) return;
+          const mets = decodeURIComponent(viewer.split("tx_dlf%5Bid%5D=").pop());
+          const xml = await holen(mets, "text");
+          const iiif = [...xml.matchAll(/xlink:href="([^"]+\.jp2)"/g)].map(m => m[1]).find(h => h.includes("/iiif/"));
+          if (!iiif) return;
+          const sub = v.subtitle || "", schraeg = sub.includes("RW 0229"), signatur = (sub.match(/RW \d+, \d+/) || [""])[0];
+          const lizenz = (v.license?.resource || "").match(/licenses\/([a-z-]+)\/([\d.]+)/);
+          funde.push({typ: "luftbild", thema: "Von oben: Luftbilder", etikett: schraeg ? "Schrägaufnahme" : "Senkrechtaufnahme",
+            titel: ((x.title || [""])[0]).replace(/,\s*Gauß-Krüger.*/, ""), jahr: (sub.match(/(1[89]\d\d|20\d\d)/) || [""])[0],
+            text: schraeg ? "Schräg aus dem Flugzeug fotografiert, zeigt Gebäude und Landschaft wie ein Besucher von oben."
+              : "Senkrecht von oben, Teil eines Luftbildplans: Felder, Wege und Häuser wie auf einer Karte.",
+            vorschau: iiif + "/full/480,/0/default.jpg", druck: iiif + `/full/${DRUCK_PX},/0/default.jpg`,
+            quelle: `Hansa Luftbild, Landesarchiv NRW, ${signatur}`.replace(/, $/, ""),
+            lizenz: lizenz ? `CC ${lizenz[1].toUpperCase()} ${lizenz[2]}` : "gemeinfrei", link: v.origin || ""});
+        } catch { /* einzelne Ausfälle überspringen */ }
+      }));
+      n += 6; melden?.(`Luftbilder im Landesarchiv: ${funde.length} gefunden`);
+    }
+    return funde;
+  }
+
+  // Bildlizenzen über die Commons-API. Ohne geklärte Lizenz kommt ein Foto nicht in die Kiste.
+  async function lizenzen(dateien) {
+    const out = {}, liste = [...new Set(dateien)];
+    for (let i = 0; i < liste.length; i += 40) {
+      const titel = liste.slice(i, i + 40).map(d => "File:" + d).join("|");
+      const d = await holen("https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({action: "query", format: "json", prop: "imageinfo",
+        iiprop: "extmetadata", iiextmetadatafilter: "Artist|LicenseShortName", titles: titel})).catch(() => null);
+      const norm = Object.fromEntries((d?.query?.normalized || []).map(n => [n.to, n.from]));
+      for (const s of Object.values(d?.query?.pages || {})) {
+        const m = s.imageinfo?.[0]?.extmetadata; if (!m?.LicenseShortName) continue;
+        const urheber = (m.Artist?.value || "unbekannt").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim().slice(0, 80) || "unbekannt";
+        const name = (norm[s.title] || s.title).replace(/^File:/, "");
+        out[name] = out[name.replace(/_/g, " ")] = {urheber, lizenz: m.LicenseShortName.value};
+      }
+    }
+    return out;
+  }
+
+  async function karten(ort) {
+    const ergebnis = {};
+    await Promise.all(Object.keys(KARTEN).map(async k => {
+      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= 0.9) ergebnis[k] = k;
+    }));
+    for (const jahre of DOP_JAHRE) for (const j of jahre) {
+      if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
+    }
+    const reihe = ["tranchot", "uraufnahme", "neuaufnahme", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop"];
+    const out = {};
+    for (const k of reihe) if (ergebnis[k]) {
+      const jahr = k.split(":")[1];
+      out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || KARTEN[k].zeit,
+        credit: jahr && +jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW",
+        lizenz: jahr && +jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0"};
+    }
+    return out;
+  }
+
+  // Feste Kennung je Fund, damit eine gespeicherte Auswahl nach neuem Sammeln passt
+  const fundId = f => md5(["typ", "thema", "titel", "jahr", "link", "vorschau"].map(k => f[k] || "").join("|")).slice(0, 10);
+
+  // KuLaDig-Texte dürfen nicht wörtlich ins Buch: der Server lässt sie neu formulieren
+  async function umschreiben(funde, melden) {
+    const offen = funde.filter(f => f.kuladig && !f.eigenerText);
+    for (let i = 0; i < offen.length; i += 10) {
+      const teil = offen.slice(i, i + 10);
+      const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({umschreiben: teil.map(f => ({id: String(f.kuladig), titel: f.titel, text: f.text}))})}).catch(() => null);
+      const d = r?.ok ? await r.json() : {};
+      for (const f of teil) if (d.texte?.[f.kuladig]) { f.text = d.texte[f.kuladig]; f.eigenerText = true; }
+      melden?.(`Texte in eigenen Worten: ${Math.min(i + 10, offen.length)} von ${offen.length}`);
+    }
+  }
+
+  async function sammeln(eintrag, server, melden = () => {}) {
+    SERVER = server;
+    const [slug, name, lat, lon, km2, teile, q] = eintrag;
+    const r = Math.sqrt((km2 || 30) / Math.PI);
+    const ort = {slug, name, lat, lon, q, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
+      fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
+    const funde = [];
+    const schritt = async (text, f) => { melden(text); try { const neu = await f(); funde.push(...neu); return neu; } catch (e) { console.warn(text, e); return []; } };
+    melden("Alte Karten und Luftbilder prüfen");
+    const K = await karten(ort);
+    for (const k of Object.keys(K)) {
+      if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
+      const e = k.startsWith("hist_dop") ? "hist_dop" : k;
+      funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : e === "dop" ? "Luftbild" : "Karte",
+        titel: e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : KARTEN[k].zeit,
+        text: `${e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: K[k].lizenz,
+        link: "https://www.wms.nrw.de/", ebene: e, bild: K[k].bild});
+    }
+    if (K.uraufnahme) funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
+      text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
+    await schritt("Zahlen und Wappen aus Wikidata", () => steckbrief(ort));
+    await schritt("Bauwerke, Fotos und Menschen aus dem Ort", () => wikidata(ort));
+    await schritt("Geschichten aus KuLaDig", () => kuladig(ort));
+    await schritt("Luftbilder im Landesarchiv", () => luftbilder(ort, melden));
+    melden("Bildrechte prüfen");
+    const L = await lizenzen(funde.filter(f => f.commons).map(f => f.commons)).catch(() => ({}));
+    const fertig = [];
+    for (const f of funde) {
+      if (f.commons) {
+        const l = L[f.commons] || L[f.commons.replace(/_/g, " ")];
+        f.bildlink = "https://commons.wikimedia.org/wiki/File:" + f.commons.replace(/ /g, "_");
+        if (l) { f.lizenz = `Foto: ${l.urheber}, ${l.lizenz}`; f.druck = f.vorschau.replace(/\/\d+px-/, "/1920px-"); }
+        else if (f.typ === "kopf") { delete f.vorschau; delete f.bildlink; } // Mensch bleibt, nur ohne Bild
+        else continue; // Foto ohne geklärte Lizenz: nicht anbieten
+        delete f.commons;
+      }
+      if (f.vorschau) { f.bild = f.vorschau; delete f.vorschau; }
+      f.id = fundId(f);
+      fertig.push(f);
+    }
+    await umschreiben(fertig, melden);
+    const geschichten = fertig.filter(f => !f.kuladig || f.eigenerText);
+    geschichten.forEach(f => delete f.kuladig);
+    return {ort: name, slug, live: true, zeitraum: K.tranchot ? "1801 – heute" : K.uraufnahme ? "1836 – heute" : "1891 – heute",
+      titelkarte: Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
+  }
+
+  return {sammeln, md5, abstandKm};
+})();

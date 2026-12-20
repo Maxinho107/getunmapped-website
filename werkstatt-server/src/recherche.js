@@ -1,0 +1,68 @@
+// Live-Recherche: Der Browser fragt offene Quellen über diesen Server ab.
+// So sehen die Archive nicht die IP des Nutzers, und Ergebnisse lassen sich je Ort
+// zwischenspeichern (wenn ein KV-Speicher FUNDE gebunden ist, sonst ohne Speicher).
+// Nur feste Quellen sind erlaubt, damit niemand den Server als offenen Proxy benutzt.
+
+const ERLAUBT = [
+  /^https:\/\/query\.wikidata\.org\/sparql\?/,
+  /^https:\/\/commons\.wikimedia\.org\/w\/api\.php\?action=query&/,
+  /^https:\/\/www\.kuladig\.de\/api\/public\/Objekt\?/,
+  /^https:\/\/api\.deutsche-digitale-bibliothek\.de\/2\/(search\/index\/search\/select\?|items\/[A-Z0-9]+\/view$)/,
+  /^https:\/\/www\.landesarchiv-nrw\.de\/digitalisate\/[\w~\/.-]+\/mets\.xml$/,
+];
+const MAX_ANTWORT = 3_000_000;
+const HALTBAR = 30 * 24 * 3600; // Sekunden im Zwischenspeicher
+const UA = { "User-Agent": "UnmappedOrtsbuch/0.1 (https://getunmapped.de)" };
+
+async function schluessel(text) {
+  const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function holen(url, env) {
+  if (typeof url !== "string" || url.length > 8000 || !ERLAUBT.some((r) => r.test(url))) return { status: 400, text: "Quelle nicht erlaubt" };
+  const k = "q:" + (await schluessel(url));
+  const alt = env.FUNDE ? await env.FUNDE.get(k) : null;
+  if (alt) return { status: 200, text: alt, typ: url.endsWith(".xml") ? "application/xml" : "application/json" };
+  const r = await fetch(url, { headers: { ...UA, Accept: url.includes("sparql") ? "application/sparql-results+json" : "*/*" } });
+  const text = await r.text();
+  if (!r.ok) return { status: r.status === 429 ? 429 : 502, text: "Quelle antwortet " + r.status };
+  if (text.length > MAX_ANTWORT) return { status: 413, text: "Antwort zu groß" };
+  if (env.FUNDE) await env.FUNDE.put(k, text, { expirationTtl: HALTBAR }).catch(() => {});
+  return { status: 200, text, typ: r.headers.get("Content-Type") || "application/json" };
+}
+
+const UMSCHREIB_AUFTRAG = `Du formulierst Texte über Kulturdenkmäler für ein Heimatbuch neu. Die Vorlagen stammen aus KuLaDig und dürfen nicht wörtlich übernommen werden.
+Regeln:
+- Nutze nur Fakten, die in der Vorlage stehen. Füge nichts hinzu, keine Jahreszahlen, Namen oder Wertungen, die dort fehlen.
+- 2 bis 3 Sätze auf Deutsch, schlicht und warm, im Stil eines guten Heimatbuchs, ohne Superlative.
+- Satzbau und Wortwahl müssen deutlich anders sein als in der Vorlage.
+- Ist die Vorlage leer oder ohne Inhalt, gib für diese id einen leeren Text zurück.
+Antworte nur mit einem JSON-Objekt der Form {"<id>": "<neuer Text>", ...}.`;
+
+export async function umschreiben(liste, env, client, modell) {
+  if (!Array.isArray(liste) || liste.length === 0 || liste.length > 12) return { status: 400, daten: { fehler: "Ungültige Liste" } };
+  const texte = {}, offen = [];
+  for (const e of liste) {
+    if (!e || !/^[\w.:-]{1,80}$/.test(String(e.id)) || typeof e.text !== "string") return { status: 400, daten: { fehler: "Ungültiger Eintrag" } };
+    const alt = env.FUNDE ? await env.FUNDE.get("t:" + e.id) : null;
+    if (alt) texte[e.id] = alt; else offen.push({ id: String(e.id), titel: String(e.titel || "").slice(0, 200), text: e.text.slice(0, 1200) });
+  }
+  if (offen.length) {
+    const antwort = await client.messages.create({
+      model: modell, max_tokens: 6000, output_config: { effort: "low" },
+      system: UMSCHREIB_AUFTRAG,
+      messages: [{ role: "user", content: JSON.stringify(offen) }],
+    });
+    const roh = antwort.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+    let neu = {};
+    try { neu = JSON.parse(roh.slice(roh.indexOf("{"), roh.lastIndexOf("}") + 1)); } catch { /* dann bleiben sie offen */ }
+    for (const e of offen) {
+      const t = typeof neu[e.id] === "string" ? neu[e.id].trim() : "";
+      if (t.length < 20 || t.length > 900) continue;
+      texte[e.id] = t;
+      if (env.FUNDE) await env.FUNDE.put("t:" + e.id, t, { expirationTtl: 365 * 24 * 3600 }).catch(() => {});
+    }
+  }
+  return { status: 200, daten: { texte } };
+}

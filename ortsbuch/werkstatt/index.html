@@ -17,6 +17,17 @@
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+.suche{min-height:calc(100vh - 64px);display:grid;place-items:start center;padding:9vh 16px 40px;background:#2a2016 url(img/holz.jpg) center/cover}
+.su-karte{width:min(560px,100%);background:var(--karte);color:var(--ink);border-radius:14px;padding:32px 28px;box-shadow:0 20px 60px #0008}
+.su-karte h1{font:500 40px/1.1 "EB Garamond",Georgia,serif;margin:0 0 10px}.su-karte p{margin:0 0 16px;color:var(--hell)}
+#su-form{display:flex;gap:8px}#su-feld{flex:1;min-height:48px;font-size:17px;padding:0 14px;border:1px solid var(--linie);border-radius:8px;background:var(--bg);color:var(--ink)}
+#su-form button{background:var(--gold);border-color:var(--gold);color:#fff;padding:0 18px}
+.su-treffer{list-style:none;margin:8px 0 0;padding:0}.su-treffer button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:10px 4px;min-height:48px;color:var(--ink)}
+.su-treffer button:hover,.su-treffer button:focus-visible{background:var(--bg)}.su-treffer small{color:var(--hell);margin-left:6px}
+.su-bsp{margin-top:18px!important;font-size:14px}.su-bsp a{color:var(--gold-tief)}
+#sa-schritte{margin:0 0 16px;padding-left:20px;color:var(--hell);font-size:15px;line-height:1.7}#sa-schritte li.jetzt{color:var(--ink);font-weight:600}
+.su-balken{height:6px;background:var(--linie);border-radius:3px;overflow:hidden}.su-balken i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+body.suchmodus>:not(.kopf):not(.suche):not(script){display:none!important}body.suchmodus .schritte{visibility:hidden}
 </style>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3ece0,#1c1a16);--karte:light-dark(#fffdf8,#26231e);--ink:light-dark(#2b2a26,#eee7da);--hell:light-dark(#6f695d,#a59d8e);--linie:light-dark(#ddd2bf,#3b362e);--gold:#b8862f;--gold-tief:light-dark(#8c6420,#d9a64a);--dunkel:light-dark(#2b2a26,#0f0e0c)}
@@ -343,6 +354,24 @@ body.am-tisch.bestellen-an{}
   </nav>
 </header>
 
+<section id="v-suche" class="suche" hidden>
+  <div class="su-karte">
+    <h1>Dein Ortsbuch</h1>
+    <p>Such deinen Ort in NRW. Wir sammeln dazu alte Karten, Luftbilder, Fotos, Geschichten und Zahlen aus offenen Archiven, und du baust daraus dein eigenes Buch.</p>
+    <form id="su-form" role="search"><input id="su-feld" type="search" placeholder="Ort oder Ortsteil, z. B. Monschau" autocomplete="off" aria-label="Ort suchen"><button>Suchen</button></form>
+    <ul id="su-treffer" class="su-treffer" aria-live="polite"></ul>
+    <p class="su-bsp">Fertige Beispiele: <a href="?ort=elsdorf">Elsdorf</a> · <a href="?ort=monschau">Monschau</a></p>
+  </div>
+</section>
+<section id="v-sammeln" class="suche" hidden>
+  <div class="su-karte">
+    <h1 id="sa-titel">Wir sammeln</h1>
+    <p id="sa-text">Das dauert beim ersten Mal etwa eine Minute. Danach ist dein Ort sofort da.</p>
+    <ol id="sa-schritte"></ol>
+    <div class="su-balken"><i id="sa-balken"></i></div>
+  </div>
+</section>
+
 <section id="v-kiste" class="atelier">
   <div class="at-tisch">
     <div class="at-ort"><h1 id="ort-name">Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
@@ -433,6 +462,7 @@ body.am-tisch.bestellen-an{}
 
 <div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Zurück zum Gestalten</button> <button id="weiter">Buch ansehen</button></span></div></div>
 
+<script src="recherche.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -440,7 +470,10 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const zahlFmt = n => n.toLocaleString("de-DE");
 const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
 // Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
-const SLUG = (new URLSearchParams(location.search).get("ort") || "elsdorf").toLowerCase().replace(/[^a-z0-9-]/g, "") || "elsdorf";
+const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+// Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
+const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
+const RECHERCHE_STAND = 1; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -1046,13 +1079,27 @@ async function druckenPdf(knopf) {
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
-  const DRUCK = new Set(D.druck || []);
-  const druckfassung = h => h.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg/g, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
+  const druckfassung = h => h.replace(/(src="|url\(['"]?)([^"')]+)/g, (m, a, u) => a + druckUrl(u));
   const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
   await druckStarten(knopf, B, H, `Ortsbuch ${ORT} (${f.name})`);
+}
+
+// Druckfassung eines Bildes: vorbereitete Orte haben img/druck/, live gesammelte Bilder kommen
+// in großer Fassung direkt vom Archiv (WMS mit 2400 px, Commons 1920 px, Landesarchiv 2400 px)
+let DRUCKMAP = null;
+function druckUrl(u) {
+  if (!DRUCKMAP) {
+    DRUCKMAP = new Map();
+    for (const k of Object.values(D.karten)) if (k.druck) DRUCKMAP.set(k.bild, k.druck);
+    for (const f of D.funde) if (f.druck && f.bild) DRUCKMAP.set(f.bild, f.druck);
+  }
+  const roh = u.replace(/&amp;/g, "&");
+  if (DRUCKMAP.has(roh)) return DRUCKMAP.get(roh).replace(/&/g, "&amp;");
+  const DRUCK = new Set(D.druck || []);
+  return u.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
 }
 
 // Gemeinsamer Ablauf: Seitengröße setzen, Druckbilder abwarten, Druckdialog öffnen
@@ -1062,7 +1109,7 @@ async function druckStarten(knopf, B, H, dateiname) {
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
   const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
-  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?((?:orte\/[\w-]+\/)?img\/druck\/[\w-]+\.jpg)/g)].map(m => m[1]))];
+  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?([^"')]+)/g)].map(m => m[1].replace(/&amp;/g, "&")))];
   await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
     ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
   await document.fonts?.ready;
@@ -1079,12 +1126,11 @@ async function druckStarten(knopf, B, H, dateiname) {
 const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], dop: ["Heute", "Luftbild"]};
 const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
 function posterHtml() {
-  const DRUCK = new Set(D.druck || []);
-  const bild = k => kartenBild(k).replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
+  const bild = k => druckUrl(kartenBild(k));
   const liste = Object.keys(D.karten).map(k => [k, ...(POSTER_NAMEN[k] || [k.split(":")[1], "Luftbild"])]);
   const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
   return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
-<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: Geobasis NRW, dl-de/zero-2-0</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
 async function posterPdf(knopf) {
   const d = $("druck");
@@ -1250,7 +1296,55 @@ if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine 
 else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
 addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde || []).map(f => ({Thema: f.thema, Art: f.etikett, Titel: f.titel, Jahr: f.jahr || "", Text: f.text || "", Quelle: f.quelle, Lizenz: f.lizenz, "Im Buch": st.buch.includes(f.id) ? "ja" : ""}))));
 
-fetch(SLUG === "elsdorf" ? "data.json" : `orte/${SLUG}/data.json`).then(r => r.json()).then(d => {
+// --- Einstieg: Ortssuche, dann vorbereitete Daten laden oder live sammeln ---
+const normal = t => t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+let ORTE = null;
+const orteLaden = () => ORTE ||= fetch("orte-nrw.json").then(r => r.json());
+function ortsSuche() {
+  document.body.classList.add("suchmodus"); $("v-suche").hidden = false; document.title = "Ortsbuch-Werkstatt · Ort suchen";
+  const feld = $("su-feld"), liste = $("su-treffer");
+  const zeigen = async () => {
+    const q = normal(feld.value); if (q.length < 2) { liste.innerHTML = ""; return; }
+    const treffer = [];
+    for (const o of await orteLaden()) {
+      const n = normal(o[1]);
+      if (n.startsWith(q)) treffer.push([0, o, ""]); else if (n.includes(q)) treffer.push([1, o, ""]);
+      else { const t = o[5].find(x => normal(x).startsWith(q)); if (t) treffer.push([2, o, t]); }
+    }
+    treffer.sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], "de"));
+    liste.innerHTML = treffer.slice(0, 8).map(([, o, t]) => `<li><button data-ort="${o[0]}">${esc(t || o[1])}${t ? `<small>Ortsteil von ${esc(o[1])}</small>` : ""}</button></li>`).join("")
+      || `<li class="leer">Kein Ort in NRW gefunden. Bisher gibt es Ortsbücher nur für Nordrhein-Westfalen.</li>`;
+  };
+  feld.addEventListener("input", zeigen);
+  $("su-form").addEventListener("submit", e => { e.preventDefault(); liste.querySelector("button")?.click(); });
+  liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
+  feld.focus();
+}
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Bildrechte prüfen", "Texte in eigenen Worten"];
+async function liveSammeln() {
+  const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
+  if (!eintrag) throw new Error("unbekannt");
+  const ablage = "ortsbuch-funde-" + SLUG;
+  try { const alt = JSON.parse(localStorage.getItem(ablage) || "null"); if (alt?.stand === RECHERCHE_STAND && alt.daten) return alt.daten; } catch {}
+  if (!SERVER) throw new Error("kein Server");
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false;
+  $("sa-titel").textContent = `Wir sammeln für ${eintrag[1]}`; document.title = `Ortsbuch-Werkstatt ${eintrag[1]}`;
+  $("sa-schritte").innerHTML = SCHRITTE.map(t => `<li>${esc(t)}</li>`).join("");
+  const daten = await Recherche.sammeln(eintrag, SERVER, text => {
+    const i = SCHRITTE.findIndex(t => text.startsWith(t));
+    if (i < 0) return;
+    [...$("sa-schritte").children].forEach((li, j) => { li.className = j === i ? "jetzt" : ""; if (j === i) li.textContent = text; });
+    $("sa-balken").style.width = Math.round((i + 1) / (SCHRITTE.length + 1) * 100) + "%";
+  });
+  $("sa-balken").style.width = "100%";
+  try { localStorage.setItem(ablage, JSON.stringify({stand: RECHERCHE_STAND, daten})); } catch { /* voll: dann beim nächsten Mal neu */ }
+  document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
+  return daten;
+}
+const datenHolen = () => VORBEREITET[SLUG] ? fetch(VORBEREITET[SLUG]).then(r => r.json()) : liveSammeln();
+
+if (!SLUG) ortsSuche();
+else datenHolen().then(d => {
   D = d; ORT = D.ort || ORT; document.querySelectorAll(".ort-txt").forEach(e => e.textContent = ORT);
   document.title = `Ortsbuch-Werkstatt ${ORT}`; $("ort-name").textContent = ORT;
   // Einbände mit Kartenbezug: nur Karten, die es für diesen Ort gibt
@@ -1261,7 +1355,12 @@ fetch(SLUG === "elsdorf" ? "data.json" : `orte/${SLUG}/data.json`).then(r => r.j
   $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
   const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } formatSetzen(); alles(); document.fonts?.ready.then(() => { messCache.clear(); alles(); }); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
-}).catch(() => { $("wand").innerHTML = `<p class="leer">Die Funde konnten nicht geladen werden.</p>`; });
+}).catch(e => {
+  if (e?.message === "unbekannt") { location.search = ""; return; }
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-titel").textContent = "Das hat nicht geklappt";
+  $("sa-text").innerHTML = `Die Funde konnten gerade nicht gesammelt werden. Bitte versuch es gleich noch einmal. <a href="?">Zur Ortssuche</a>`;
+  $("sa-schritte").innerHTML = ""; console.warn(e);
+});
 }
 </script>
 </body>

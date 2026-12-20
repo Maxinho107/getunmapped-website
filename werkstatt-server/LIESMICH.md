@@ -27,3 +27,16 @@ Ohne Code hat jeder Besucher 10 eigene Fragen am Tag (die Schnellknöpfe zählen
 3. Der Shop erzeugt Codes später auf dieselbe Weise (`src/zugang.js`, Funktion `codeErzeugen`).
 
 Ein Code trägt sein Ablaufdatum und eine Signatur, der Worker braucht dafür keine Datenbank. Wird das Secret geändert, werden alle alten Codes ungültig.
+
+## Live-Recherche (Ortssuche)
+
+Die Werkstatt startet mit einer Ortssuche. Für Orte ohne vorbereitete Daten sammelt der Browser die Funde
+über diesen Server: `{holen: url}` fragt nur feste Quellen ab (Wikidata, Commons-API, KuLaDig, DDB,
+mets.xml des Landesarchivs), `{umschreiben: [...]}` lässt KuLaDig-Texte von Claude neu formulieren.
+Begrenzung: 150 Abfragen pro Minute und IP (`RECHERCHE`).
+
+Optional, aber empfohlen: ein KV-Speicher als Zwischenspeicher, damit jeder Ort nur einmal gesammelt
+und jeder Text nur einmal neu formuliert wird.
+1. Cloudflare-Dashboard → Storage & Databases → KV → Create, Name `ortsbuch-funde`.
+2. Die angezeigte id in `wrangler.toml` beim auskommentierten Block `[[kv_namespaces]]` eintragen
+   (Binding `FUNDE`) und die Zeilen einkommentieren. Ohne KV läuft alles, nur ohne Zwischenspeicher.
