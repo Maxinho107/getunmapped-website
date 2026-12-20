@@ -11,7 +11,7 @@ Schutz: nur Anfragen von getunmapped.de (`ERLAUBTE_SEITEN`), 15 Anfragen pro Min
 1. Anthropic Console: API-Schlüssel anlegen und ein monatliches Ausgabenlimit setzen.
 2. Cloudflare Dashboard → Workers & Pages → Create → Import a repository → dieses Repo, Root directory `werkstatt-server`, Deploy command `npx wrangler deploy`.
 3. Im Worker unter Settings → Variables and Secrets ein Secret `ANTHROPIC_API_KEY` anlegen (Schlüssel aus Schritt 1).
-4. Die Worker-Adresse (z. B. `https://ortsbuch-werkstatt.<konto>.workers.dev`) in `ortsbuch/werkstatt/index.html` bei `<meta name="werkstatt-server" content="">` eintragen.
+4. Die Worker-Adresse (z. B. `https://ortsbuch-werkstatt.<konto>.workers.dev`) in `ortsbuch/werkstatt/index.html` bei `<meta name="werkstatt-server">` eintragen (aktuell https://ortsbuch-werkstatt.max-heiartz.workers.dev).
 
 ## Entwickeln
 

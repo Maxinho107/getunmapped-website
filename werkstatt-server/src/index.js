@@ -95,6 +95,7 @@ export default {
         fallbacks: "default",               // bei einer Ablehnung übernimmt automatisch ein anderes Modell
         output_config: { effort: "low" },   // kurze Chat-Antworten, wenig Kosten
         system: [{ type: "text", text: AUFTRAG, cache_control: { type: "ephemeral" } }],
+        cache_control: { type: "ephemeral" },  // Gesprächsverlauf zwischenspeichern: Wiederholtes kostet nur ein Zwanzigstel
         tools: WERKZEUGE,
         messages: daten.messages,
       });
