@@ -147,14 +147,15 @@ textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 
 /* Bühne: das Buch als 3D-Objekt */
-.buehne{position:fixed;inset:0;z-index:45;background:radial-gradient(ellipse at 50% 38%,#efe6d6 0%,#d8ccb6 62%,#c4b79d 100%);display:flex;flex-direction:column;font-family:"Public Sans",sans-serif;color:#2b2a26}
+.buehne{position:fixed;inset:0;z-index:45;background:radial-gradient(ellipse at 50% 40%,rgba(255,214,150,.16) 0%,rgba(255,214,150,0) 55%,rgba(10,7,4,.45) 100%),url("img/holz.jpg") center/cover #3d3024;display:flex;flex-direction:column;font-family:"Public Sans",sans-serif;color:#f6f1e8}
 .bu-kopf{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px}
 .bu-kopf b{font:600 15px "Public Sans",sans-serif}
-.bu-kopf button,.bu-fuss button{min-height:40px;padding:6px 14px;background:#fffdf8cc;color:#2b2a26;border:1px solid #cdbfa5}
+.bu-kopf button,.bu-fuss button{min-height:40px;padding:6px 14px;background:#f6f1e8;color:#2b2a26;border:1px solid #c2a68a}
+.bu-fuss button:disabled{opacity:.45}
 .bu-tisch{flex:1;display:grid;place-items:center;perspective:2200px;overflow:hidden;touch-action:pan-y;user-select:none}
 .bu-kamera{transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
 .bu-buch{--pw:min(40vw,60vh);position:relative;width:calc(var(--pw)*2);height:var(--pw);transform-style:preserve-3d;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
-.bu-schatten{position:absolute;left:50%;top:6%;width:50%;height:94%;background:rgba(40,30,15,.35);filter:blur(18px);transform:translateZ(-2px);transition:left .6s,width .6s}
+.bu-schatten{position:absolute;left:50%;top:6%;width:50%;height:94%;background:rgba(8,5,2,.6);filter:blur(18px);transform:translateZ(-2px);transition:left .6s,width .6s}
 .bu-blatt{position:absolute;left:50%;top:0;width:50%;height:100%;transform-origin:0 50%;transform-style:preserve-3d;transition:transform .45s cubic-bezier(.4,.1,.2,1);cursor:pointer}
 .bu-blatt>div{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
 .bu-blatt>.hinten{transform:rotateY(180deg)}
@@ -172,15 +173,15 @@ textarea,input{font:16px "EB Garamond",Georgia,serif;width:100%;border:1px solid
 .einband.bild .schild{background:#fbf7efee;color:#2b2a26;padding:7% 9%;width:72%}
 .einband.hell{color:#5a3f12}
 .bu-fuss{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;padding:8px 14px 14px}
-.bu-fuss .an{background:#2b2a26;color:#fff;border-color:#2b2a26}
+.bu-fuss .an{background:#795c3f;color:#fff;border-color:#c2a68a}
 .bu-wahl{display:flex;gap:8px;align-items:center}
 .bu-wahl button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid #fffdf8;box-shadow:0 0 0 1px #b6a88c;background:var(--ein);background-size:cover;background-position:center}
-.bu-fuss .bu-wahl button.an{background:var(--ein);background-size:cover;background-position:center;box-shadow:0 0 0 3px #2b2a26}
+.bu-fuss .bu-wahl button.an{background:var(--ein);background-size:cover;background-position:center;box-shadow:0 0 0 3px #e8c77a}
 .bu-blatt .seite{font-family:"EB Garamond",Georgia,serif}
 .bu-blatt.innen{top:1.2%;height:97.6%;width:49.2%}
-.bu-tipp{display:none;font-size:12.5px;color:#5c574d;text-align:center;margin:0 14px}
+.bu-tipp{display:none;font-size:12.5px;color:#e2dbd0;text-align:center;margin:0 14px}
 @media (max-width:640px) and (orientation:portrait){.bu-tipp{display:block}}
-.bu-info{font-size:13px;color:#5c574d;min-width:9em;text-align:center}
+.bu-info{font-size:13px;color:#e2dbd0;min-width:9em;text-align:center}
 @media (max-width:640px){.bu-buch{--pw:46vw}.bu-fuss{gap:6px}.bu-fuss button{padding:6px 10px}}
 @media (prefers-reduced-motion:reduce){.bu-kamera,.bu-buch,.bu-blatt,.bu-schatten{transition:none}}
 </style>
