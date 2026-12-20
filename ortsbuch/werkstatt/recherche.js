@@ -19,6 +19,35 @@ const Recherche = (() => {
     dop: {basis: WMS + "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     heute: {basis: "https://sgx.geodatenzentrum.de/wms_topplus_open", ebene: "web", format: "image/jpeg", zeit: "aktuell", titel: "Karte heute", laender: "alle", credit: `© BKG ${new Date().getFullYear()}, Datenquellen: sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html`, lizenz: "dl-de/by-2-0"},
   };
+  // Dienste, die in einem Land an die Stelle des Standarddienstes treten (gleicher Schlüssel, andere Quelle),
+  // und Dienste, die es nur in einzelnen Ländern gibt. Alle Adressen am 20.12.2026 per GetMap geprüft, CORS offen.
+  const LVERMGEO = (jahr = new Date().getFullYear()) => `©GeoBasis-DE / LVermGeoRP ${jahr}, dl-de/by-2-0, www.lvermgeo.rlp.de [Daten bearbeitet]`;
+  const RP = "https://geo4.service24.rlp.de/wms/";
+  const KARTEN_LAND = {
+    rp: {
+      tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
+      uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
+      dop: {basis: RP + "rp_dop20.fcgi", ebene: "rp_dop20", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+    },
+    he: {
+      dop: {basis: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows", ebene: "he_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["he"], credit: "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG)", lizenz: "frei nutzbar (§ 24 HVGG)"},
+    },
+    bb: {schmettau: null}, be: {schmettau: null}, hh: {hamburg1925: null, hamburg1960: null},
+  };
+  // Länderspezifische Zusatzkarten (eigener Schlüssel)
+  const SCHMETTAU = {basis: "https://isk.geobasis-bb.de/mapproxy/schmettau/service/wms", ebene: "schmettau", format: "image/png", zeit: "1767–1787", titel: "Schmettausches Kartenwerk", laender: ["bb", "be"], credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz (Digitales Schmettausches Kartenwerk, LGB Brandenburg)", lizenz: "dl-de/by-2-0"};
+  const HAMBURG = (jahrgang, zeit) => ({basis: "https://geodienste.hamburg.de/HH_WMS_Historische_Karte_1_5000", ebene: "jahrgang_" + jahrgang, format: "image/png", zeit, titel: "Historische Karte 1:5.000", laender: ["hh"], mind: 0.6, credit: "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV)", lizenz: "dl-de/by-2-0"});
+  KARTEN_LAND.bb.schmettau = KARTEN_LAND.be.schmettau = SCHMETTAU;
+  KARTEN_LAND.hh.hamburg1925 = HAMBURG("1925-1930", "1925–1930");
+  KARTEN_LAND.hh.hamburg1960 = HAMBURG("1960-1970", "1960–1970");
+  KARTEN.schmettau = SCHMETTAU; KARTEN.hamburg1925 = KARTEN_LAND.hh.hamburg1925; KARTEN.hamburg1960 = KARTEN_LAND.hh.hamburg1960;
+  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch;
+  // Der passende Dienst für einen Schlüssel in einem Land (oder null)
+  const dienst = (k, land) => {
+    const e = KARTEN_LAND[land]?.[k] || KARTEN[k];
+    return e && (e.laender === "alle" || e.laender.includes(land)) ? e : null;
+  };
   const DOP_JAHRE = [[1970, 1972, 1975, 1968, 1965], [1998, 1997, 1999, 1996, 2000], [2010, 2009, 2011, 2008, 2012]];
   const VORSCHAU_PX = 640, DRUCK_PX = 2400;
 
@@ -78,7 +107,7 @@ const Recherche = (() => {
     return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(x => x.toFixed(6)).join(",");
   }
   function wmsUrl(k, ort, px, format) {
-    const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : KARTEN[k];
+    const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : dienst(k, ort.land);
     const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
       BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
     return e.basis + "?" + p;
@@ -254,17 +283,16 @@ const Recherche = (() => {
 
   async function karten(ort) {
     const ergebnis = {};
-    const passt = k => KARTEN[k].laender === "alle" || KARTEN[k].laender.includes(ort.land);
-    await Promise.all(Object.keys(KARTEN).filter(passt).map(async k => {
-      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= 0.9) ergebnis[k] = 1;
+    await Promise.all(Object.keys(KARTEN).filter(k => dienst(k, ort.land)).map(async k => {
+      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= (dienst(k, ort.land).mind || 0.9)) ergebnis[k] = 1;
     }));
     if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
     }
-    const reihe = ["tranchot", "uraufnahme", "neuaufnahme", "messtisch", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
+    const reihe = ["schmettau", "tranchot", "bayerisch", "uraufnahme", "neuaufnahme", "hamburg1925", "messtisch", "hamburg1960", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
     const out = {};
     for (const k of reihe) if (ergebnis[k]) {
-      const jahr = k.split(":")[1], e = KARTEN[k] || {};
+      const jahr = k.split(":")[1], e = dienst(k, ort.land) || {};
       out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit,
         credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
@@ -302,11 +330,11 @@ const Recherche = (() => {
       if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
       funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : e === "dop" ? "Luftbild" : "Karte",
-        titel: e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : KARTEN[k].zeit,
-        text: `${e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        titel: e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : dienst(k, ort.land).zeit,
+        text: `${e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
         link: K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
     }
-    if (K.uraufnahme) funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
+    if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
       text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
     await schritt("Zahlen und Wappen aus Wikidata", () => steckbrief(ort));
     await schritt("Bauwerke, Fotos und Menschen aus dem Ort", () => wikidata(ort));
@@ -331,9 +359,9 @@ const Recherche = (() => {
     await umschreiben(fertig, melden);
     const geschichten = fertig.filter(f => !f.kuladig || f.eigenerText);
     geschichten.forEach(f => delete f.kuladig);
-    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.tranchot ? "1801 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
+    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.schmettau ? "1767 – heute" : K.tranchot ? "1801 – heute" : K.bayerisch ? "1836 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.hamburg1925 ? "1925 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
       titelkarte: Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm};
+  return {sammeln, md5, abstandKm, karten};
 })();
