@@ -260,6 +260,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .bu-buch .ringe{transition:left .6s}
 .at-buch{position:relative}
 .bind-ring .bu-blatt.innen{top:0;height:100%;width:50%}
+.at-buch.zu .ringe{left:0}
 
 .seite.fluss{display:flex;flex-direction:column}
 .seite.fluss>.zwei,.seite.fluss>.eins{flex:1 1 0;min-height:0;margin-top:4%}
@@ -361,7 +362,7 @@ body.am-tisch.bestellen-an{}
       <h2>Dein Ortsbuch ist fertig</h2>
       <p>Prototyp: Hier sitzt später die Kasse. Jetzt geht es direkt zur Datei.</p>
       <button id="be-pdf" class="be-kasse">PDF speichern</button>
-      <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder haben im Prototyp noch Vorschau-Qualität, die Druckfassung kommt mit dem Shop.</p>
+      <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder kommen dabei in Druckqualität, das dauert beim ersten Mal ein paar Sekunden.</p>
     </div>
   </div>
 </section>
@@ -942,7 +943,9 @@ async function druckenPdf(knopf) {
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
-  const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)];
+  const DRUCK = new Set(D.druck || []);
+  const druckfassung = h => h.replace(/img\/([\w-]+)\.jpg/g, (m, n) => DRUCK.has(n) ? `img/druck/${n}.jpg` : m);
+  const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
@@ -950,7 +953,9 @@ async function druckenPdf(knopf) {
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
   const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
-  await Promise.all([...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?(img\/druck\/[\w-]+\.jpg)/g)].map(m => m[1]))];
+  await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
+    ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
   await document.fonts?.ready;
   const titel = document.title; document.title = `Ortsbuch Elsdorf (${f.name})`;
   document.body.classList.add("druckt");
