@@ -17,3 +17,13 @@ Schutz: nur Anfragen von getunmapped.de (`ERLAUBTE_SEITEN`), 15 Anfragen pro Min
 
 - `npm install`, dann `npm run dev` (lokal) oder `npm run deploy`.
 - `npm run browser` baut `ortsbuch/werkstatt/claude-stream.js` (Stream-Leser aus dem Anthropic-SDK) neu, wenn die SDK-Version steigt.
+
+## Zugangscodes für die volle KI
+
+Ohne Code hat jeder Besucher 10 eigene Fragen am Tag (die Schnellknöpfe zählen nicht). Käufer bekommen einen Zugangscode, damit ist die KI ohne Tageslimit frei.
+
+1. Im Worker unter Settings → Variables and Secrets ein Secret `ZUGANG_SECRET` anlegen: eine lange, zufällige Zeichenfolge (mindestens 32 Zeichen, z. B. aus einem Passwort-Manager). Nirgends sonst speichern als im Passwort-Manager.
+2. Codes erzeugen: `https://getunmapped.de/ortsbuch/werkstatt/codes.html` öffnen, das Secret eintragen, Ablaufdatum (Standard: 3 Monate, Max 20.12.2026) und Anzahl wählen. Die Rechnung läuft nur im Browser, das Secret wird nicht gesendet oder gespeichert.
+3. Der Shop erzeugt Codes später auf dieselbe Weise (`src/zugang.js`, Funktion `codeErzeugen`).
+
+Ein Code trägt sein Ablaufdatum und eine Signatur, der Worker braucht dafür keine Datenbank. Wird das Secret geändert, werden alle alten Codes ungültig.

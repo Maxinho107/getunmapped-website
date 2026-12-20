@@ -127,6 +127,9 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .msg.ich{background:var(--ink);color:var(--bg);align-self:flex-end;border-top-right-radius:3px}
 .msg.denkt{color:var(--hell)}
 .chat .hinweis{margin:0 14px}
+.chat-code{padding:0 14px;font:13px "Public Sans",sans-serif;color:var(--hell)}
+.chat-code form{display:flex;gap:6px;margin-top:4px}.chat-code input{flex:1;min-width:0;font:15px "Public Sans",sans-serif;letter-spacing:.05em;text-transform:uppercase;min-height:38px;padding:4px 8px;border-radius:6px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}
+.chat-code button{min-height:38px;padding:4px 12px}.chat-code .leise{min-height:0;padding:2px 0;border:0;background:none;text-decoration:underline;color:inherit}
 .chat-knoepfe{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
 .chat-knoepfe button{flex:none;min-height:34px;padding:4px 12px;border-radius:17px;font-size:13px;white-space:nowrap}
 .chat-fuss{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--linie)}
@@ -383,6 +386,7 @@ body.am-tisch.bestellen-an{}
   <div class="chat-kopf"><b>Dein Gestaltungs-Assistent</b><span><button class="leise" id="chat-neu">Neu</button> <button class="leise" id="chat-zu" aria-label="Schließen">×</button></span></div>
   <div id="chat-liste" class="chat-liste" aria-live="polite"></div>
   <p id="chat-status" class="hinweis"></p>
+  <div id="chat-code" class="chat-code"></div>
   <div id="chat-knoepfe" class="chat-knoepfe" aria-label="Schnellfragen"></div>
   <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle Luftbilder von 1937 ins Buch"></textarea><button id="chat-senden">Senden</button></div>
 </div>
@@ -685,12 +689,37 @@ const SCHNELL = [
   ["Widmung vorschlagen", "Schlag mir eine kurze, warme Widmung für mein Buch vor und setz sie ein."]
 ];
 function heute() { return new Date().toISOString().slice(0, 10); }
-function freiUebrig() { if (!SERVER) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
+// Zugangscode nach dem Kauf: gilt für alle Orte, deshalb ein eigener Speicherplatz
+const ZUGANG_KEY = "ortsbuch-zugang";
+let zugang = (() => { try { const z = JSON.parse(localStorage.getItem(ZUGANG_KEY)); return z?.code && z.bis >= heute() ? z : null; } catch { return null; } })();
+let codeOffen = false, codeMeldung = "";
+function zugangSetzen(z) { zugang = z; if (z) localStorage.setItem(ZUGANG_KEY, JSON.stringify(z)); else localStorage.removeItem(ZUGANG_KEY); }
+function zeigeCode() {
+  const el = $("chat-code");
+  if (!SERVER) { el.innerHTML = ""; return; }
+  if (zugang) { el.innerHTML = `Volle KI freigeschaltet bis ${zugang.bis.split("-").reverse().join(".")}.`; return; }
+  el.innerHTML = codeOffen
+    ? `<form id="code-form"><input id="code-feld" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Zugangscode"><button>Freischalten</button></form>${codeMeldung ? `<div>${esc(codeMeldung)}</div>` : ""}`
+    : `Schon gekauft? <button class="leise" id="code-auf">Zugangscode eingeben</button> für die volle KI ohne Tageslimit.`;
+}
+async function codeEinloesen(code) {
+  codeMeldung = "Wird geprüft …"; zeigeCode(); $("code-feld").value = code;
+  try {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pruefen: code})});
+    const z = res.status === 429 ? {grund: "warten"} : await res.json();
+    if (z.ok) { zugangSetzen({code, bis: z.bis}); codeOffen = false; codeMeldung = ""; zeigeKnoepfe(); return; }
+    codeMeldung = {abgelaufen: "Dieser Code ist abgelaufen.", nicht_eingerichtet: "Zugangscodes sind noch nicht eingerichtet.", warten: "Zu viele Versuche. Bitte kurz warten."}[z.grund] || "Der Code stimmt nicht. Bitte prüf ihn noch einmal.";
+  } catch { codeMeldung = "Keine Verbindung. Bitte später noch einmal."; }
+  zeigeCode(); $("code-feld").value = code;
+}
+function freiUebrig() { if (!SERVER || zugang) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
 function zeigeKnoepfe() {
   const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`], ...SCHNELL] : SCHNELL;
   $("chat-knoepfe").innerHTML = k.map(x => `<button class="leise" data-schnell="${esc(x[1])}" data-label="${esc(x[0])}">${esc(x[0])}</button>`).join("");
   const u = freiUebrig();
-  if (SERVER) {
+  zeigeCode();
+  if (SERVER && zugang) { $("chat-eingabe").disabled = false; $("chat-eingabe").placeholder = "Deine Frage an den Assistenten"; }
+  else if (SERVER) {
     $("chat-eingabe").disabled = u === 0;
     $("chat-eingabe").placeholder = u === 0 ? "Die freien Fragen für heute sind aufgebraucht. Die Knöpfe oben gehen weiter." : `Eigene Frage · heute noch ${u} frei`;
   }
@@ -768,10 +797,11 @@ async function ueberServer(frage, zeile) {
   st.api.push({role: "user", content: inhalt});
   let text = "";
   for (let runde = 0; runde < MAX_RUNDEN; runde++) {
-    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({messages: st.api}), signal: laeuft.signal});
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(zugang ? {messages: st.api, code: zugang.code} : {messages: st.api}), signal: laeuft.signal});
     if (!res.ok) {
       st.api.pop();
       if (res.status === 429) throw Object.assign(new Error(), {code: "rate_limited"});
+      if (res.status === 401) { zugangSetzen(null); zeigeKnoepfe(); throw new Error("Dein Zugangscode gilt nicht mehr. Bitte gib ihn noch einmal ein."); }
       if (res.status === 413) { st.api = []; throw new Error("Das Gespräch war zu lang. Ich fange neu an, frag bitte noch einmal."); }
       throw new Error(`Server antwortet mit ${res.status}`);
     }
@@ -804,7 +834,7 @@ async function senden(schnell, label) {
   const frage = schnell || $("chat-eingabe").value.trim();
   if (!frage || laeuft) return;
   if (!schnell && freiUebrig() === 0) return;
-  if (!schnell && SERVER) st.frei.n++;
+  if (!schnell && SERVER && !zugang) st.frei.n++;
   if (!sample && !SERVER) { $("chat-status").textContent = "Die KI ist hier noch nicht eingerichtet."; return; }
   $("chat-eingabe").value = "";
   st.chat.push({role: "user", content: label || frage}); sichern(); zeigeChat();
@@ -1031,6 +1061,12 @@ function alles() {
 
 function geh(v) { ansicht = v; alles(); scrollTo({top: 0}); }
 
+document.addEventListener("submit", e => {
+  if (e.target.id !== "code-form") return;
+  e.preventDefault();
+  const c = $("code-feld").value.trim();
+  if (c) codeEinloesen(c);
+});
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) {
@@ -1058,6 +1094,7 @@ document.addEventListener("click", e => {
     [st.reihe[a], st.reihe[c]] = [st.reihe[c], st.reihe[a]]; alles(); return;
   }
   if (b.dataset.frag != null) { chatAuf(""); if (b.dataset.frag) senden(b.dataset.frag); return; }
+  if (b.id === "code-auf") { codeOffen = true; codeMeldung = ""; zeigeCode(); $("code-feld").focus(); return; }
   if (b.dataset.schnell) { senden(b.dataset.schnell, b.dataset.label); return; }
   if (b.id === "chat-zu") { $("chat").hidden = true; return; }
   if (b.id === "chat-senden") { senden(); return; }

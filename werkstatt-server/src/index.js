@@ -1,3 +1,4 @@
+import { codePruefen } from "./zugang.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
 // Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
@@ -74,16 +75,24 @@ export default {
     if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
 
-    const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
-    if (env.BEGRENZER) {
-      const { success } = await env.BEGRENZER.limit({ key: ip });
-      if (!success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
-    }
-
     const roh = await request.text();
     if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
     let daten;
     try { daten = JSON.parse(roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+
+    // Zugangscode nach dem Kauf: schaltet die KI ohne Tageslimit frei.
+    const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
+    if (daten.pruefen !== undefined || daten.code) {
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "p:" + ip })).success) return fehler(429, "Zu viele Versuche. Bitte kurz warten.", kopf);
+      const z = await codePruefen(daten.pruefen ?? daten.code, env.ZUGANG_SECRET);
+      if (daten.pruefen !== undefined) return new Response(JSON.stringify({ ok: z.ok, bis: z.bis, grund: z.grund }), { headers: { ...kopf, "Content-Type": "application/json" } });
+      if (!z.ok) return fehler(401, z.grund === "abgelaufen" ? "Dein Zugangscode ist abgelaufen." : "Der Zugangscode stimmt nicht.", kopf);
+      daten.schluessel = z.schluessel;
+    }
+    if (env.BEGRENZER) {
+      const { success } = await env.BEGRENZER.limit({ key: daten.schluessel ? "c:" + daten.schluessel : ip });
+      if (!success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+    }
     if (!verlaufOk(daten.messages)) return fehler(400, "Ungültiger Gesprächsverlauf", kopf);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
