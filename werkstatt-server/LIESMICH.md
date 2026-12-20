@@ -17,3 +17,48 @@ Schutz: nur Anfragen von getunmapped.de (`ERLAUBTE_SEITEN`), 15 Anfragen pro Min
 
 - `npm install`, dann `npm run dev` (lokal) oder `npm run deploy`.
 - `npm run browser` baut `ortsbuch/werkstatt/claude-stream.js` (Stream-Leser aus dem Anthropic-SDK) neu, wenn die SDK-Version steigt.
+
+## Zugangscodes für die volle KI
+
+Ohne Code hat jeder Besucher 10 eigene Fragen am Tag (die Schnellknöpfe zählen nicht). Käufer bekommen einen Zugangscode, damit ist die KI ohne Tageslimit frei.
+
+1. Im Worker unter Settings → Variables and Secrets ein Secret `ZUGANG_SECRET` anlegen: eine lange, zufällige Zeichenfolge (mindestens 32 Zeichen, z. B. aus einem Passwort-Manager). Nirgends sonst speichern als im Passwort-Manager.
+2. Codes erzeugen: `https://getunmapped.de/ortsbuch/werkstatt/codes.html` öffnen, das Secret eintragen, Ablaufdatum (Standard: 3 Monate, Max 20.12.2026) und Anzahl wählen. Die Rechnung läuft nur im Browser, das Secret wird nicht gesendet oder gespeichert.
+3. Der Shop erzeugt Codes später auf dieselbe Weise (`src/zugang.js`, Funktion `codeErzeugen`).
+
+Ein Code trägt sein Ablaufdatum und eine Signatur, der Worker braucht dafür keine Datenbank. Wird das Secret geändert, werden alle alten Codes ungültig.
+
+## Live-Recherche (Ortssuche)
+
+Die Werkstatt startet mit einer Ortssuche. Für Orte ohne vorbereitete Daten sammelt der Browser die Funde
+über diesen Server: `{holen: url}` fragt nur feste Quellen ab (Wikidata, Commons-API, KuLaDig, DDB,
+mets.xml des Landesarchivs), `{umschreiben: [...]}` lässt KuLaDig-Texte von Claude neu formulieren.
+Begrenzung: 150 Abfragen pro Minute und IP (`RECHERCHE`).
+
+Optional, aber empfohlen: ein KV-Speicher als Zwischenspeicher, damit jeder Ort nur einmal gesammelt
+und jeder Text nur einmal neu formuliert wird.
+1. Cloudflare-Dashboard → Storage & Databases → KV → Create, Name `ortsbuch-funde`.
+2. Die angezeigte id in `wrangler.toml` beim auskommentierten Block `[[kv_namespaces]]` eintragen
+   (Binding `FUNDE`) und die Zeilen einkommentieren. Ohne KV läuft alles, nur ohne Zwischenspeicher.
+
+## Sonderseiten per KI
+
+Für live recherchierte Orte erzeugt `{sonderseiten: {ort, funde}}` (`src/sonderseiten.js`) Zeittafel, Straßennamen und Kuriositäten.
+Claude ordnet nur die nummerierten Funde der Recherche und nennt je Eintrag die Belege. Danach prüft der Code ohne KI:
+Belegnummern müssen existieren, und jede Zahl (Jahr, Maß) muss in einem belegten Fund stehen, sonst wird der Eintrag verworfen.
+Die Seite (`ortsbuch/werkstatt/sonderseiten.js`) macht daraus Funde mit Quelle und Link der Belege. Es werden nur öffentliche Funde gesendet, nichts über den Nutzer.
+
+## Kasse (Shop)
+
+Zahlung über Stripe Checkout, danach Zugangscode und Download-Link. Code: `src/kasse.js`, Tests: `npm test`.
+
+Ablauf: „Zur Kasse“ → Worker legt die Bestellung im KV `BESTELLUNGEN` an (Buchstand, bei live gesammelten Orten auch die Funde) und erzeugt die Stripe-Sitzung. Preise stehen nur im Server (`PREIS_BUCH_CENT`, `PREIS_POSTER_CENT`, Standard 990/490), die Seite kann sie nicht ändern.
+Stripe meldet die Zahlung per Webhook (`POST /stripe-webhook`, Signatur geprüft) → Bestellung gilt als bezahlt, ein Zugangscode (3 Monate) wird erzeugt und eine Mail mit Link und Code über Brevo gesendet.
+Der Link `…/ortsbuch/werkstatt/?ort=<ort>&bestellung=<id>` (12 Monate gültig, 128-Bit-Zufallsnummer) lädt Buch und Code auf jedem Gerät. Das PDF entsteht im Browser des Käufers in voller Druckqualität (Druckdialog, „Als PDF speichern“).
+
+Einrichten (alles Max, siehe `/mnt/project-files/ortsbuch/todo-max.md`):
+1. KV `ortsbuch-bestellungen` anlegen, id in `wrangler.toml` bei `BESTELLUNGEN` eintragen.
+2. Stripe-Konto: Secrets `STRIPE_SECRET_KEY` (erst Testmodus `sk_test_…`) und `STRIPE_WEBHOOK_SECRET` im Worker anlegen. Webhook im Stripe-Dashboard: `https://ortsbuch-werkstatt.max-heiartz.workers.dev/stripe-webhook`, Ereignisse `checkout.session.completed` und `checkout.session.async_payment_succeeded`.
+3. Secret `BREVO_API_KEY` (Brevo API-Schlüssel, Absender hello@getunmapped.de ist eingerichtet). Ohne ihn zeigt die Danke-Seite Link und Code, die Mail fehlt.
+4. In Stripe die Links zu AGB/Widerruf eintragen (Pflicht-Häkchen „Nutzungsbedingungen“).
+Ohne diese vier Dinge bleibt die Kasse zu („noch nicht freigeschaltet“).

@@ -1,3 +1,7 @@
+import { codePruefen } from "./zugang.js";
+import { holen, umschreiben } from "./recherche.js";
+import { sonderseiten } from "./sonderseiten.js";
+import { kasseStarten, abholen, webhook } from "./kasse.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
 // Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
@@ -11,21 +15,22 @@ import Anthropic from "@anthropic-ai/sdk";
 const MODELL = "claude-haiku-5-5";  // günstigstes Modell (Max 20.12.2026)
 const MAX_NACHRICHTEN = 80;      // danach beginnt die Seite ein neues Gespräch
 const MAX_BYTES = 400_000;       // Gesprächsverlauf inklusive Werkzeug-Ergebnissen
+const MAX_KASSE_BYTES = 3_500_000; // Bestellung mit Buchstand (bei live gesammelten Orten samt Funden)
 
-const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+const AUFTRAG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort (der Name steht in jeder Nachricht unter „Stand“) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
 Regeln:
 - Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
 - Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
 - Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
-- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für den Ort zeigt, gestützt auf Funde.
 - Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
 - Bleib beim Ortsbuch. Andere Aufgaben lehnst du freundlich ab.
 - Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.
 - Jede Nachricht des Menschen endet mit einer Zeile [Stand: ...]. Sie kommt von der Seite, nicht vom Menschen, und sagt dir, wie das Buch gerade aussieht.`;
 
 const WERKZEUGE = [
-  { name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+  { name: "funde_suchen", description: "Sucht in der Fundkiste des Ortes. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
     input_schema: { type: "object", properties: { suchtext: { type: "string" }, thema: { type: "string" } } } },
   { name: "ins_buch", description: "Legt Funde (ids) ins Buch.",
     input_schema: { type: "object", properties: { ids: { type: "array", items: { type: "string" } } }, required: ["ids"] } },
@@ -41,7 +46,7 @@ const WERKZEUGE = [
     input_schema: { type: "object", properties: { untertitel: { type: "string" }, widmung: { type: "string" } } } },
   { name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
     input_schema: { type: "object", properties: { thema: { type: "string" }, position: { type: "integer" } }, required: ["thema", "position"] } },
-  { name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Paket, Kasse).",
+  { name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Preis, Kasse).",
     input_schema: { type: "object", properties: { ansicht: { type: "string", enum: ["kiste", "bestellen"] } }, required: ["ansicht"] } },
 ];
 
@@ -68,22 +73,62 @@ function verlaufOk(nachrichten) {
 
 export default {
   async fetch(request, env) {
+    // Stripe-Webhook: kommt ohne Origin und wird über die Signatur geprüft
+    if (new URL(request.url).pathname === "/stripe-webhook" && request.method === "POST") return webhook(request, env);
+
     const herkunft = request.headers.get("Origin") || "";
     const kopf = kopfzeilen(env, herkunft);
     if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
     if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
 
-    const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
-    if (env.BEGRENZER) {
-      const { success } = await env.BEGRENZER.limit({ key: ip });
-      if (!success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
-    }
-
     const roh = await request.text();
-    if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
+    if (roh.length > MAX_KASSE_BYTES) return fehler(413, "Die Anfrage ist zu groß.", kopf);
     let daten;
     try { daten = JSON.parse(roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+
+    // Kasse: Bestellung starten und nach der Zahlung abholen
+    if (daten.kasse !== undefined || daten.abholen !== undefined) {
+      const ipK = request.headers.get("CF-Connecting-IP") || "unbekannt";
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "k:" + ipK })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      const r = daten.kasse !== undefined ? await kasseStarten(daten, env, herkunft) : await abholen(daten.abholen, env);
+      return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+    }
+    if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
+
+    // Live-Recherche: Datenabfragen an feste offene Quellen und KuLaDig-Texte neu formulieren
+    const ip0 = request.headers.get("CF-Connecting-IP") || "unbekannt";
+    if (daten.holen !== undefined || daten.umschreiben !== undefined || daten.sonderseiten !== undefined) {
+      if (env.RECHERCHE && !(await env.RECHERCHE.limit({ key: "r:" + ip0 })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      if (daten.holen !== undefined) {
+        const r = await holen(daten.holen, env);
+        return new Response(r.text, { status: r.status, headers: { ...kopf, "Content-Type": r.typ || "text/plain; charset=utf-8" } });
+      }
+      if (daten.sonderseiten !== undefined) {
+        try {
+          const r = await sonderseiten(daten.sonderseiten, env, new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), MODELL);
+          return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+        } catch { return fehler(502, "Sonderseiten konnten gerade nicht erstellt werden.", kopf); }
+      }
+      try {
+        const r = await umschreiben(daten.umschreiben, env, new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), MODELL);
+        return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+      } catch { return fehler(502, "Texte konnten gerade nicht neu formuliert werden.", kopf); }
+    }
+
+    // Zugangscode nach dem Kauf: schaltet die KI ohne Tageslimit frei.
+    const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
+    if (daten.pruefen !== undefined || daten.code) {
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "p:" + ip })).success) return fehler(429, "Zu viele Versuche. Bitte kurz warten.", kopf);
+      const z = await codePruefen(daten.pruefen ?? daten.code, env.ZUGANG_SECRET);
+      if (daten.pruefen !== undefined) return new Response(JSON.stringify({ ok: z.ok, bis: z.bis, grund: z.grund }), { headers: { ...kopf, "Content-Type": "application/json" } });
+      if (!z.ok) return fehler(401, z.grund === "abgelaufen" ? "Dein Zugangscode ist abgelaufen." : "Der Zugangscode stimmt nicht.", kopf);
+      daten.schluessel = z.schluessel;
+    }
+    if (env.BEGRENZER) {
+      const { success } = await env.BEGRENZER.limit({ key: daten.schluessel ? "c:" + daten.schluessel : ip });
+      if (!success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+    }
     if (!verlaufOk(daten.messages)) return fehler(400, "Ungültiger Gesprächsverlauf", kopf);
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });

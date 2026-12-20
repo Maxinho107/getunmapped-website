@@ -17,6 +17,17 @@
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
 @font-face{font-family:"Public Sans";src:url("../../fonts/PublicSans-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}
+.suche{min-height:calc(100vh - 64px);display:grid;place-items:start center;padding:9vh 16px 40px;background:#2a2016 url(img/holz.jpg) center/cover}
+.su-karte{width:min(560px,100%);background:var(--karte);color:var(--ink);border-radius:14px;padding:32px 28px;box-shadow:0 20px 60px #0008}
+.su-karte h1{font:500 40px/1.1 "EB Garamond",Georgia,serif;margin:0 0 10px}.su-karte p{margin:0 0 16px;color:var(--hell)}
+#su-form{display:flex;gap:8px}#su-feld{flex:1;min-height:48px;font-size:17px;padding:0 14px;border:1px solid var(--linie);border-radius:8px;background:var(--bg);color:var(--ink)}
+#su-form button{background:var(--gold);border-color:var(--gold);color:#fff;padding:0 18px}
+.su-treffer{list-style:none;margin:8px 0 0;padding:0}.su-treffer button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--linie);border-radius:0;padding:10px 4px;min-height:48px;color:var(--ink)}
+.su-treffer button:hover,.su-treffer button:focus-visible{background:var(--bg)}.su-treffer small{color:var(--hell);margin-left:6px}
+.su-bsp{margin-top:18px!important;font-size:14px}.su-bsp a{color:var(--gold-tief)}
+#sa-schritte{margin:0 0 16px;padding-left:20px;color:var(--hell);font-size:15px;line-height:1.7}#sa-schritte li.jetzt{color:var(--ink);font-weight:600}
+.su-balken{height:6px;background:var(--linie);border-radius:3px;overflow:hidden}.su-balken i{display:block;height:100%;width:0;background:var(--gold);transition:width .4s}
+body.suchmodus>:not(.kopf):not(.suche):not(script){display:none!important}body.suchmodus .schritte{visibility:hidden}
 </style>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f3ece0,#1c1a16);--karte:light-dark(#fffdf8,#26231e);--ink:light-dark(#2b2a26,#eee7da);--hell:light-dark(#6f695d,#a59d8e);--linie:light-dark(#ddd2bf,#3b362e);--gold:#b8862f;--gold-tief:light-dark(#8c6420,#d9a64a);--dunkel:light-dark(#2b2a26,#0f0e0c)}
@@ -80,7 +91,7 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .leiste button.leise{background:none;color:#f4eee2;border-color:#6d675b}
 .seiten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr));gap:14px}
 .seite{aspect-ratio:1;background:#fbf7ef;color:#2b2a26;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.08);position:relative;overflow:hidden;padding:11%;font-size:9px;line-height:1.3}
-.seite.voll{padding:0;background:#ccc center/cover}
+.seite.voll{padding:0;background:#ccc center/cover}.seite.voll:has(>.vollbild){isolation:isolate}.vollbild{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
 .seite .k{font:600 6px "Public Sans",Arial,sans-serif;color:#9a6f22;letter-spacing:.06em;text-transform:uppercase}
 .seite .t{font-size:15px;line-height:1.05;margin:3px 0 6px}
 .seite .l{height:3px;background:#d9cfbd;border-radius:2px;margin:4px 0}
@@ -96,11 +107,13 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .gruppe{display:flex;align-items:center;gap:8px;margin:22px 0 10px}
 .gruppe h2{margin:0;flex:1}
 .gruppe button{min-height:36px;width:40px;padding:0}
-.pakete{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:10px}
+.pakete{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
 .paket{background:var(--karte);border:1px solid var(--linie);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--ink);font:inherit;min-height:0}
 .paket.an{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .paket h3{margin:0;font-size:22px;font-weight:500}
 .paket ul{margin:4px 0 0;padding-left:18px;font-size:15.5px}
+.be-extra{flex-direction:row;align-items:center;justify-content:space-between;cursor:pointer}.be-extra .preis{margin:0}.be-extra input{accent-color:var(--gold);width:18px;height:18px;vertical-align:-3px}
+.be-summe{grid-column:1/-1;margin:0;text-align:right;font:15px "Public Sans",sans-serif}
 .paket .preis{font:600 13px "Public Sans",Arial,sans-serif;color:var(--gold-tief);margin-top:auto}
 .hinweis{font:12.5px "Public Sans",Arial,sans-serif;color:var(--hell);margin:14px 0}
 .leer{padding:30px 0;color:var(--hell)}
@@ -125,6 +138,9 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .msg.ich{background:var(--ink);color:var(--bg);align-self:flex-end;border-top-right-radius:3px}
 .msg.denkt{color:var(--hell)}
 .chat .hinweis{margin:0 14px}
+.chat-code{padding:0 14px;font:13px "Public Sans",sans-serif;color:var(--hell)}
+.chat-code form{display:flex;gap:6px;margin-top:4px}.chat-code input{flex:1;min-width:0;font:15px "Public Sans",sans-serif;letter-spacing:.05em;text-transform:uppercase;min-height:38px;padding:4px 8px;border-radius:6px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}
+.chat-code button{min-height:38px;padding:4px 12px}.chat-code .leise{min-height:0;padding:2px 0;border:0;background:none;text-decoration:underline;color:inherit}
 .chat-knoepfe{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 0;scrollbar-width:none}
 .chat-knoepfe button{flex:none;min-height:34px;padding:4px 12px;border-radius:17px;font-size:13px;white-space:nowrap}
 .chat-fuss{display:flex;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--linie)}
@@ -207,6 +223,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .at-steuer{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px}
 .at-steuer button{min-height:40px;padding:6px 14px;background:#f6f1e8;color:#2b2a26;border:1px solid #c2a68a}
 .at-steuer button:disabled{opacity:.45}
+.at-steuer .at-rund{width:40px;padding:0;font-size:20px;line-height:1}
 .at-steuer .at-hell{background:var(--gold);border-color:var(--gold);color:#fff}
 .at-info{font-size:13px;color:#e2dbd0;min-width:10em;text-align:center}
 .at-kiste{background:var(--bg);border-radius:10px;padding:4px 16px 18px;margin:8px 0 18px;box-shadow:0 18px 40px rgba(8,5,2,.5),0 0 0 1px rgba(0,0,0,.2)}
@@ -260,7 +277,10 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .bu-buch .ringe{transition:left .6s}
 .at-buch{position:relative}
 .bind-ring .bu-blatt.innen{top:0;height:100%;width:50%}
-.at-buch.zu .ringe{left:0}
+.at-buch.zu .ringe,.at-buch.einzeln .ringe{left:0}
+.at-buehne{touch-action:pan-y}
+@media (max-width:640px){.at-steuer{padding:0 58px}}
+@media (max-width:640px) and (orientation:portrait){.at-buch.einzeln{--pw:min(86vw,calc(58vh / var(--r)));transform:none}}
 
 .seite.fluss{display:flex;flex-direction:column}
 .seite.fluss>.zwei,.seite.fluss>.eins{flex:1 1 0;min-height:0;margin-top:4%}
@@ -299,6 +319,7 @@ body.am-tisch.bestellen-an{}
 /* Druckfassung */
 #druck{display:none}
 .be-fertig{margin-top:16px;padding:14px;border:1px solid var(--gold);border-radius:10px;background:var(--karte)}
+.be-zweit{margin-top:8px;background:transparent;color:var(--gold-tief);border:1px solid var(--gold)}
 .be-fertig h2{margin:0 0 6px}.be-fertig p{margin:0 0 10px}
 @media print{
   body.druckt{background:none!important;padding:0!important;margin:0}
@@ -311,6 +332,18 @@ body.am-tisch.bestellen-an{}
   .druck-in .seite{width:100%;height:100%;box-shadow:none!important;border-radius:0!important;aspect-ratio:auto}
   .druck-in .einband{border-radius:0;box-shadow:none}
 }
+.poster{position:absolute;inset:0;padding:3.2cm 3cm 2.6cm;display:flex;flex-direction:column;gap:1.6cm;background:#fbf7ef;color:#2b2a26;font-family:"EB Garamond",Georgia,serif}
+.poster header{text-align:center}
+.poster header .k{font:600 .55cm "Public Sans",sans-serif;letter-spacing:.25em;color:#9a7426;text-transform:uppercase}
+.poster h1{font-weight:500;font-size:3.6cm;line-height:1;margin:.3cm 0 .2cm}
+.poster header i{font-size:.95cm;color:#5b5446}
+.poster-raster{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1cm .9cm}
+.poster figure{margin:0;display:flex;flex-direction:column;gap:.25cm;min-height:0}
+.poster figure img{width:100%;flex:1;min-height:0;object-fit:cover;display:block}
+.poster figcaption{font-size:.6cm}.poster figcaption b{font-weight:600;color:#9a7426;margin-right:.2cm}
+.poster-text{grid-column:span 2;display:flex;flex-direction:column;justify-content:center;gap:.5cm;padding-left:.8cm}
+.poster-text p{font-size:.85cm;line-height:1.3;margin:0}.poster-text small{font:.4cm "Public Sans",sans-serif;color:#6b6458}
+.poster-logo{width:4.2cm;margin-top:.4cm}
 </style>
 </head>
 <body>
@@ -321,12 +354,31 @@ body.am-tisch.bestellen-an{}
   </nav>
 </header>
 
+<section id="v-suche" class="suche" hidden>
+  <div class="su-karte">
+    <h1>Dein Ortsbuch</h1>
+    <p>Such deinen Ort. Wir sammeln dazu alte Karten, Luftbilder, Fotos, Geschichten und Zahlen aus offenen Archiven, und du baust daraus dein eigenes Buch.</p>
+    <form id="su-form" role="search"><input id="su-feld" type="search" placeholder="Ort oder Ortsteil, z. B. Monschau" autocomplete="off" aria-label="Ort suchen"><button>Suchen</button></form>
+    <ul id="su-treffer" class="su-treffer" aria-live="polite"></ul>
+    <p class="su-bsp">Fertige Beispiele: <a href="?ort=elsdorf">Elsdorf</a> · <a href="?ort=monschau">Monschau</a></p>
+  </div>
+</section>
+<section id="v-sammeln" class="suche" hidden>
+  <div class="su-karte">
+    <h1 id="sa-titel">Wir sammeln</h1>
+    <p id="sa-text">Das dauert beim ersten Mal etwa eine Minute. Danach ist dein Ort sofort da.</p>
+    <ol id="sa-schritte"></ol>
+    <div class="su-balken"><i id="sa-balken"></i></div>
+  </div>
+</section>
+
 <section id="v-kiste" class="atelier">
   <div class="at-tisch">
-    <div class="at-ort"><h1>Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
+    <div class="at-ort"><h1 id="ort-name">Elsdorf</h1><p id="held-text">Funde aus offenen Archiven</p></div>
     <div class="at-buehne" id="at-buehne"><div class="at-buch buchs" id="at-buch"></div></div>
     <div class="at-steuer">
       <button id="at-zurueck" aria-label="Zurückblättern">‹</button><span id="at-info" class="at-info"></span><button id="at-vor" aria-label="Weiterblättern">›</button>
+      <button id="at-undo" class="at-rund" aria-label="Rückgängig" title="Rückgängig (Strg+Z)" disabled>↶</button><button id="at-redo" class="at-rund" aria-label="Wiederholen" title="Wiederholen (Strg+Umschalt+Z)" disabled>↷</button>
       <button id="at-inhalt">Inhalt</button><button id="at-gross" class="at-hell">Als Buch ansehen</button>
     </div>
   </div>
@@ -341,7 +393,7 @@ body.am-tisch.bestellen-an{}
 
 <section id="v-bestellen" class="atelier bestellen" hidden>
   <div class="at-tisch">
-    <div class="at-ort"><h1>Dein Ortsbuch</h1><p>Elsdorf · prüf alles noch einmal, dann geht es zur Kasse.</p></div>
+    <div class="at-ort"><h1>Dein Ortsbuch</h1><p><span class="ort-txt">Dein Ort</span> · prüf alles noch einmal, dann geht es zur Kasse.</p></div>
     <div class="at-buehne"><div class="at-buch buchs zu" id="be-buch"></div></div>
     <div class="at-steuer be-wahl">
       <span class="bu-wahl" id="be-einband" aria-label="Einband wählen"></span>
@@ -353,15 +405,16 @@ body.am-tisch.bestellen-an{}
     <div class="at-kiste-kopf"><b>Deine Bestellung</b><span>Zusammenfassung</span></div>
     <div id="be-zusammen"></div>
     <div id="be-offen"></div>
-    <h2>Paket wählen</h2>
+    <h2>Das bekommst du</h2>
     <div class="pakete" id="pakete"></div>
     <p class="hinweis">Format und Bindung sind nur für die Darstellung. Du bekommst druckfertige Dateien in deinem Format und lässt sie bei einer Druckerei deiner Wahl drucken und binden.</p>
     <button id="be-kasse" class="be-kasse">Zur Kasse</button>
     <p class="hinweis" id="paket-wahl"></p>
     <div id="be-fertig" class="be-fertig" hidden>
       <h2>Dein Ortsbuch ist fertig</h2>
-      <p>Prototyp: Hier sitzt später die Kasse. Jetzt geht es direkt zur Datei.</p>
+      <p id="be-bezahlt-text">Danke für deinen Kauf. Deine Datei ist bereit.</p>
       <button id="be-pdf" class="be-kasse">PDF speichern</button>
+      <button id="be-poster-pdf" class="be-kasse be-zweit" hidden>Poster-PDF speichern</button>
       <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder kommen dabei in Druckqualität, das dauert beim ersten Mal ein paar Sekunden.</p>
     </div>
   </div>
@@ -381,8 +434,9 @@ body.am-tisch.bestellen-an{}
   <div class="chat-kopf"><b>Dein Gestaltungs-Assistent</b><span><button class="leise" id="chat-neu">Neu</button> <button class="leise" id="chat-zu" aria-label="Schließen">×</button></span></div>
   <div id="chat-liste" class="chat-liste" aria-live="polite"></div>
   <p id="chat-status" class="hinweis"></p>
+  <div id="chat-code" class="chat-code"></div>
   <div id="chat-knoepfe" class="chat-knoepfe" aria-label="Schnellfragen"></div>
-  <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle Luftbilder von 1937 ins Buch"></textarea><button id="chat-senden">Senden</button></div>
+  <div class="chat-fuss"><textarea id="chat-eingabe" rows="2" placeholder="Zum Beispiel: Leg alle alten Luftbilder ins Buch"></textarea><button id="chat-senden">Senden</button></div>
 </div>
 
 <div id="buehne" class="buehne" hidden role="dialog" aria-label="Dein Buch ansehen">
@@ -408,25 +462,57 @@ body.am-tisch.bestellen-an{}
 
 <div class="leiste"><div><span id="zahl">Noch nichts im Buch</span><span><button class="leise" id="zurueck" hidden>Zurück zum Gestalten</button> <button id="weiter">Buch ansehen</button></span></div></div>
 
+<script src="recherche.js"></script>
+<script src="sonderseiten.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zahlFmt = n => n.toLocaleString("de-DE");
 const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
-const KEY = "ortsbuch-werkstatt-elsdorf";
+// Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
+const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+// Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
+const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
+const RECHERCHE_STAND = 2; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const KEY = "ortsbuch-werkstatt-" + SLUG;
+let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
+const kartenBild = k => D.karten[k]?.bild || "";
 let D = null, filter = "Alle", ansicht = "kiste", offen = {};
-let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), paket: "", texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
+let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), poster: false, texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+// Rückgängig/Wiederholen: Stände des Buchs (ohne Chat) im Arbeitsspeicher.
+// Eine ganze KI-Antwort zählt als ein Schritt, schnelle Tipp-Änderungen werden zusammengefasst.
+const BUCH_FELDER = ["buch", "spaeter", "reihe", "texte", "fundtexte", "untertitel", "widmung", "format", "bindung", "einband", "poster"];
+const verlauf = {zurueck: [], vor: [], letzter: null, zeit: 0, ki: false, kiSchritt: false};
+const buchStand = () => JSON.stringify(Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]])));
+function verlaufMerken() {
+  const jetzt = buchStand();
+  if (verlauf.letzter === null) { verlauf.letzter = jetzt; return; }
+  if (jetzt === verlauf.letzter) return;
+  const zusammen = verlauf.ki ? verlauf.kiSchritt : Date.now() - verlauf.zeit < 700;
+  if (!zusammen) { verlauf.zurueck.push(verlauf.letzter); if (verlauf.zurueck.length > 60) verlauf.zurueck.shift(); }
+  if (verlauf.ki) verlauf.kiSchritt = true;
+  verlauf.vor = []; verlauf.letzter = jetzt; verlauf.zeit = Date.now();
+}
+function verlaufGehen(richtung) {
+  const von = richtung < 0 ? verlauf.zurueck : verlauf.vor, nach = richtung < 0 ? verlauf.vor : verlauf.zurueck;
+  if (!von.length) return;
+  nach.push(verlauf.letzter);
+  const stand = von.pop();
+  for (const k of BUCH_FELDER) delete st[k];
+  Object.assign(st, JSON.parse(stand));
+  verlauf.letzter = stand; verlauf.zeit = 0;
+  formatSetzen(); alles();
+  if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
+}
+const sichern = () => { verlaufMerken(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 
-const PAKETE = [
-  {id: "buch", name: "Ortsbuch", teile: ["Druckfertiges PDF in deinem Format", "Alle Seiten aus deiner Auswahl", "Quellenseite mit allen Lizenzen"]},
-  {id: "poster", name: "Ortsbuch + Poster", teile: ["Alles aus dem Ortsbuch", "Zeitreise-Poster A2 mit deinen Karten", "Druckfertig für jede Druckerei"]},
-  {id: "geschenk", name: "Geschenkpaket", teile: ["Ortsbuch und Poster", "Einband für ein Hohlbuch", "Persönliche Widmung auf Seite 2"]}
-];
-const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", dop: "Heute"};
+// Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
+const PREIS = {buch: 9.90, buchSpaeter: 14.90, poster: 4.90};
+const euro = x => x.toFixed(2).replace(".", ",") + " €";
+const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
 
 function verlaufSvg(reihe) {
   const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
@@ -473,10 +559,10 @@ function zeigeKiste() {
 function kiText() {
   const g = gruppen(D.funde), n = st.buch.length;
   const lb = (g["Von oben: Luftbilder"] || []).length;
-  if (!n) return [`Ich habe für Elsdorf ${D.funde.length} Funde zusammengetragen: ${lb} alte Luftbilder, ${(g["Zeittafel"] || []).length} Stationen für eine Zeittafel, ${(g["Menschen aus dem Ort"] || []).length} Menschen aus dem Ort und einiges, was der Tagebau genommen hat. Womit fangen wir an?`,
-    [["Starte mit den Zahlen", "Steckbrief"], ["Zeig mir die alten Luftbilder", "Von oben: Luftbilder"], ["Was hat der Tagebau genommen?", "Was der Tagebau nahm"], ["Erzähl mir Kurioses", "Kuriositäten"]]];
+  if (!n) return [`Ich habe für ${ORT} ${D.funde.length} Funde zusammengetragen: ${[[lb, "alte Luftbilder"], [(g["Zeittafel"] || []).length, "Stationen für eine Zeittafel"], [(g["Menschen aus dem Ort"] || []).length, "Menschen aus dem Ort"], [(g["Burgen, Höfe und Häuser"] || []).length, "Burgen, Höfe und Häuser"]].filter(x => x[0]).map(x => x.join(" ")).join(", ")} und einiges mehr. Womit fangen wir an?`,
+    [["Starte mit den Zahlen", "Steckbrief"], ["Zeig mir die alten Luftbilder", "Von oben: Luftbilder"], ["Was der Tagebau nahm", "Was der Tagebau nahm"], ["Burgen, Höfe und Häuser", "Burgen, Höfe und Häuser"], ["Erzähl mir Kurioses", "Kuriositäten"]].filter(x => g[x[1]]?.length).slice(0, 4)];
   const gewThemen = new Set(D.funde.filter(f => st.buch.includes(f.id)).map(f => f.thema));
-  const fehlt = [["Karten durch die Zeit", "Eine alte Karte als Einstieg?"], ["Zeittafel", "Eine Zeittafel gibt dem Buch einen roten Faden."], ["Von oben: Luftbilder", "Die Luftbilder von 1937 sind etwas Besonderes."], ["Menschen aus dem Ort", "Wer kommt eigentlich aus Elsdorf?"]].filter(x => !gewThemen.has(x[0]));
+  const fehlt = [["Karten durch die Zeit", "Eine alte Karte als Einstieg?"], ["Zeittafel", "Eine Zeittafel gibt dem Buch einen roten Faden."], ["Von oben: Luftbilder", "Die alten Luftbilder sind etwas Besonderes."], ["Menschen aus dem Ort", `Wer kommt eigentlich aus ${ORT}?`]].filter(x => !gewThemen.has(x[0]) && gruppen(D.funde)[x[0]]?.length);
   const s = seitenZaehlen();
   return [`Schon ${n} ${n === 1 ? "Fund" : "Funde"} im Buch, das sind etwa ${s} Seiten. ${fehlt.length ? fehlt[0][1] : "Das Buch hat schon alles, was ein gutes Ortsbuch braucht. Schau es dir an."}`,
     fehlt.slice(0, 3).map(x => [x[0], x[0]])];
@@ -493,7 +579,9 @@ const EPOCHE_TEXT = {
   tranchot: "Französische Ingenieure unter Jean Joseph Tranchot begannen 1801, das Rheinland zu vermessen. Nach 1815 setzten preußische Offiziere unter Karl von Müffling die Arbeit fort.",
   uraufnahme: "Die Preußische Uraufnahme entstand zwischen 1836 und 1850. Sie ist farbig: Grün für Gärten und Wiesen, Braun für Wege, gepunktet die Heide.",
   neuaufnahme: "Die Preußische Neuaufnahme entstand zwischen 1891 und 1912. Sie zeigt Bahnlinien, Ziegeleien und das neue Netz aus geraden Feldwegen.",
-  dop: "Das aktuelle Luftbild von Geobasis NRW."
+  messtisch: "Das Messtischblatt im Maßstab 1:25.000 war die genaue Landkarte der ersten Hälfte des 20. Jahrhunderts. Es zeigt Wege, Häuser, Wald und Gewässer so, wie sie damals vermessen wurden.",
+  dop: "Das aktuelle Luftbild von Geobasis NRW.",
+  heute: "Die heutige Karte des Bundesamts für Kartographie und Geodäsie zeigt denselben Ausschnitt."
 };
 const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
 const fundText = f => st.fundtexte[f.id] ?? f.text ?? "";
@@ -521,7 +609,7 @@ function passt(html) {
 function listenSeiten(t, gesch) {
   const key = [st.format, t, gesch.map(f => f.id + ":" + fundText(f).length).join(",")].join("|");
   if (messCache.has(key)) return messCache.get(key);
-  const titel = t === "Zeittafel" ? "Elsdorf in Daten" : t;
+  const titel = t === "Zeittafel" ? `${ORT} in Daten` : t;
   const probe = fs => passt(seiteHtml({art: "liste", funde: fs, titel, kicker: t + " · 9 von 9", nr: 1, n: 1}, true)[0]);
   const seiten = []; let cur = [];
   for (const f of gesch) {
@@ -577,15 +665,15 @@ function seitenBauen() {
   out.push({art: "titel", key: "titel", n: 1}, {art: "widmung", key: "widmung", n: 1});
   for (const t of st.reihe.filter(t => g[t])) {
     const fs = g[t], teil = {thema: t, seiten: []};
-    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: "Elsdorf in Zahlen", kicker: "Steckbrief"})); out.push(teil); continue; }
+    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: `${ORT} in Zahlen`, kicker: "Steckbrief"})); out.push(teil); continue; }
     for (const f of fs.filter(f => f.typ === "karte")) {
       if (EPOCHE[f.ebene]) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: EPOCHE[f.ebene], kicker: f.titel, text: EPOCHE_TEXT[f.ebene], bild: f.bild}));
       else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
-      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: "Das alte Dorf im heutigen Elsdorf", kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: "img/uraufnahme.jpg"}));
+      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: `Der alte Ort im heutigen ${ORT}`, kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: kartenBild("uraufnahme")}));
     }
     const gesch = fs.filter(f => f.typ === "geschichte" || f.typ === "kopf");
     const teile = listenSeiten(t, gesch);
-    teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? "Elsdorf in Daten" : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
+    teile.forEach((s, i) => teil.seiten.push(mitText({art: "liste", key: `liste:${t}:${i}`, funde: s, n: 1, titel: t === "Zeittafel" ? `${ORT} in Daten` : t, kicker: teile.length > 1 ? `${t} · ${i + 1} von ${teile.length}` : t})));
     const bilder = fs.filter(f => (f.typ === "foto" || f.typ === "luftbild") && f.bild);
     for (let i = 0; i < bilder.length; i += 2) { const b = bilder.slice(i, i + 2); teil.seiten.push(mitText({art: "bild", key: `bild:${t}:${i / 2}`, funde: b, n: 1, kicker: t, titel: b.length === 1 ? b[0].titel : t})); }
     out.push(teil);
@@ -615,15 +703,15 @@ function seiteHtml(s, gross) {
   const offen = s.funde && s.funde.some(offenerText) ? `<span class="warn">Text noch umschreiben</span>` : "";
   const nr = n => `<span class="nr${n % 2 ? "" : " li"}">${n}</span>`;
   switch (s.art) {
-    case "titel": return [`<div class="seite voll" style="background-image:url('img/tranchot.jpg')"><div class="marke-t"><div class="k">1801 – heute</div><div class="t">Elsdorf</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
-    case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von Elsdorf" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
+    case "titel": return [`<div class="seite voll" style="background-image:url('${kartenBild(D.titelkarte || "tranchot")}')"><div class="marke-t"><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><div class="t">${esc(ORT)}</div><div class="u">${esc(st.untertitel)}</div></div>${nr(s.nr)}</div>`];
+    case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von ${esc(ORT)}" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
     case "steckbrief": {
       const tab = s.funde.find(f => f.tabelle);
       return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" class="kurve"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     }
     case "epoche":
     case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];
-    case "zeitleiste": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${["hist_dop-1970", "hist_dop-1998", "hist_dop-2010", "dop"].map(k => `<img src="img/${k}.jpg" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+    case "zeitleiste": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="zwei">${Object.keys(D.karten).filter(k => k.startsWith("hist_dop") || k === "dop").map(k => `<img src="${kartenBild(k)}" alt="">`).join("")}</div>${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     case "liste": return [`<div class="seite">${offen}<div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.funde.map(f => `<div class="ein"><b>${esc(f.thema === "Zeittafel" ? f.jahr : f.titel)}${f.forts ? " (Forts.)" : ""}</b><span>${gross ? (f.typ === "kopf" && f.etikett && !f.forts ? `<em>${esc(f.etikett)}.</em> ` : "") + esc(f.teiltext ?? fundText(f)) : `<span class="l" style="display:block;width:95%"></span><span class="l" style="display:block;width:70%"></span>`}</span></div>`).join("")}${nr(s.nr)}</div>`];
     case "bild": return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${s.text ? text(s.text) : ""}<div class="${s.funde.length === 1 ? "eins" : "zwei"}">${s.funde.map(f => `<figure><img src="${esc(f.bild)}" alt="">${gross ? `<figcaption><b>${esc(f.titel)}</b> ${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption>` : ""}</figure>`).join("")}</div>${nr(s.nr)}</div>`];
     case "leer": return [`<div class="seite"></div>`];
@@ -678,30 +766,55 @@ let sample = null, laeuft = null;
 const SERVER = document.querySelector('meta[name="werkstatt-server"]')?.content.trim() || "";
 const MAX_RUNDEN = 10, MAX_VERLAUF = 70, FREIE_FRAGEN = 10;
 const SCHNELL = [
-  ["Schlag mir ein Buch vor", "Stell mir ein erstes Buch über Elsdorf zusammen: wähl die besten Karten, Luftbilder, Fotos und Geschichten aus und leg sie ins Buch. Sag mir danach kurz, was drin ist."],
+  ["Schlag mir ein Buch vor", "Stell mir ein erstes Buch über meinen Ort zusammen: wähl die besten Karten, Luftbilder, Fotos und Geschichten aus und leg sie ins Buch. Sag mir danach kurz, was drin ist."],
   ["Was fehlt noch?", "Sieh dir mein Buch an und sag mir, was noch fehlt oder was ich weglassen könnte."],
   ["Kapitel sortieren", "Bring die Kapitel meines Buchs in eine gute Reihenfolge, von den alten Karten bis heute."],
-  ["Texte schreiben", "Schreib für alle Kartenseiten in meinem Buch kurze, passende Texte über Elsdorf."],
+  ["Texte schreiben", "Schreib für alle Kartenseiten in meinem Buch kurze, passende Texte über meinen Ort."],
   ["Widmung vorschlagen", "Schlag mir eine kurze, warme Widmung für mein Buch vor und setz sie ein."]
 ];
 function heute() { return new Date().toISOString().slice(0, 10); }
-function freiUebrig() { if (!SERVER) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
+// Zugangscode nach dem Kauf: gilt für alle Orte, deshalb ein eigener Speicherplatz
+const ZUGANG_KEY = "ortsbuch-zugang";
+let zugang = (() => { try { const z = JSON.parse(localStorage.getItem(ZUGANG_KEY)); return z?.code && z.bis >= heute() ? z : null; } catch { return null; } })();
+let codeOffen = false, codeMeldung = "";
+function zugangSetzen(z) { zugang = z; if (z) localStorage.setItem(ZUGANG_KEY, JSON.stringify(z)); else localStorage.removeItem(ZUGANG_KEY); }
+function zeigeCode() {
+  const el = $("chat-code");
+  if (!SERVER) { el.innerHTML = ""; return; }
+  if (zugang) { el.innerHTML = `Volle KI freigeschaltet bis ${zugang.bis.split("-").reverse().join(".")}.`; return; }
+  el.innerHTML = codeOffen
+    ? `<form id="code-form"><input id="code-feld" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Zugangscode"><button>Freischalten</button></form>${codeMeldung ? `<div>${esc(codeMeldung)}</div>` : ""}`
+    : `Schon gekauft? <button class="leise" id="code-auf">Zugangscode eingeben</button> für die volle KI ohne Tageslimit.`;
+}
+async function codeEinloesen(code) {
+  codeMeldung = "Wird geprüft …"; zeigeCode(); $("code-feld").value = code;
+  try {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({pruefen: code})});
+    const z = res.status === 429 ? {grund: "warten"} : await res.json();
+    if (z.ok) { zugangSetzen({code, bis: z.bis}); codeOffen = false; codeMeldung = ""; zeigeKnoepfe(); return; }
+    codeMeldung = {abgelaufen: "Dieser Code ist abgelaufen.", nicht_eingerichtet: "Zugangscodes sind noch nicht eingerichtet.", warten: "Zu viele Versuche. Bitte kurz warten."}[z.grund] || "Der Code stimmt nicht. Bitte prüf ihn noch einmal.";
+  } catch { codeMeldung = "Keine Verbindung. Bitte später noch einmal."; }
+  zeigeCode(); $("code-feld").value = code;
+}
+function freiUebrig() { if (!SERVER || zugang) return Infinity; if (st.frei?.tag !== heute()) st.frei = {tag: heute(), n: 0}; return Math.max(0, FREIE_FRAGEN - st.frei.n); }
 function zeigeKnoepfe() {
-  const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`], ...SCHNELL] : SCHNELL;
+  const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`], ...SCHNELL] : SCHNELL;
   $("chat-knoepfe").innerHTML = k.map(x => `<button class="leise" data-schnell="${esc(x[1])}" data-label="${esc(x[0])}">${esc(x[0])}</button>`).join("");
   const u = freiUebrig();
-  if (SERVER) {
+  zeigeCode();
+  if (SERVER && zugang) { $("chat-eingabe").disabled = false; $("chat-eingabe").placeholder = "Deine Frage an den Assistenten"; }
+  else if (SERVER) {
     $("chat-eingabe").disabled = u === 0;
     $("chat-eingabe").placeholder = u === 0 ? "Die freien Fragen für heute sind aufgebraucht. Die Knöpfe oben gehen weiter." : `Eigene Frage · heute noch ${u} frei`;
   }
 }
-const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort Elsdorf (Rheinland) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
+const ANWEISUNG = `Du bist der Gestaltungs-Assistent der Ortsbuch-Werkstatt von Unmapped. Ein Mensch baut sich ein persönliches Buch über seinen Ort (Name steht in jeder Nachricht unter „Stand“) aus alten Karten, Luftbildern, Fotos, Geschichten und Zahlen. Er soll das Gefühl haben, sein eigenes Buch zu gestalten. Du hilfst ihm dabei, nimmst ihm aber nicht alles ab.
 
 Regeln:
 - Antworte auf Deutsch, freundlich, kurz (meist 1 bis 4 Sätze), in ganzen Sätzen.
 - Fakten kommen nur aus den Funden (Werkzeug funde_suchen) oder aus allgemein bekanntem Wissen über die Kartenwerke. Erfinde nie Jahreszahlen, Namen oder Ereignisse. Wenn etwas nicht in den Funden steht, sag das.
 - Du darfst Funde ins Buch legen oder herausnehmen, Themen umsortieren, Überschriften und Texte von Seiten schreiben, Untertitel und Widmung setzen. Sag danach in einem Satz, was du geändert hast.
-- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für Elsdorf zeigt, gestützt auf Funde.
+- Texte für Seiten: 2 bis 4 Sätze, schlicht, warm, ohne Superlative, im Stil eines guten Heimatbuchs. Ein Text auf einer Kartenseite beschreibt, was die Karte für den Ort zeigt, gestützt auf Funde.
 - Texte aus KuLaDig dürfen nicht wörtlich ins Buch. Formuliere sie mit fund_text_setzen in eigenen Worten neu, wenn sie im Buch liegen.
 - Frag nach, wenn unklar ist, was der Mensch will. Schlag am Ende gern einen nächsten Schritt vor.`;
 
@@ -709,7 +822,7 @@ function kurz(f) {
   return {id: f.id, thema: f.thema, art: f.etikett || f.typ, titel: f.titel, jahr: f.jahr || "", text: fundText(f).slice(0, 260), quelle: f.quelle, im_buch: st.buch.includes(f.id)};
 }
 const WERKZEUGE = [
-  {name: "funde_suchen", description: "Sucht in der Fundkiste von Elsdorf. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
+  {name: "funde_suchen", description: "Sucht in der Fundkiste des Ortes. Ohne Suchtext und Thema kommt eine Übersicht der Themen mit Anzahl. Gibt bis zu 15 Funde mit id, Titel, Jahr, Kurztext und ob sie im Buch liegen.",
    inputSchema: {type: "object", properties: {suchtext: {type: "string"}, thema: {type: "string"}}},
    execute: ({suchtext = "", thema = ""}) => {
      if (!suchtext && !thema) { const g = gruppen(D.funde); return THEMEN.filter(t => g[t]).map(t => ({thema: t, anzahl: g[t].length, im_buch: g[t].filter(f => st.buch.includes(f.id)).length})); }
@@ -734,13 +847,13 @@ const WERKZEUGE = [
   {name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
    inputSchema: {type: "object", properties: {thema: {type: "string"}, position: {type: "integer"}}, required: ["thema", "position"]},
    execute: ({thema, position}) => { if (!st.reihe.includes(thema)) throw new Error("Unbekanntes Thema"); const aktiv = st.reihe.filter(x => D.funde.some(f => f.thema === x && st.buch.includes(f.id)) && x !== thema); aktiv.splice(Math.max(0, Math.min(position, aktiv.length)), 0, thema); st.reihe = [...aktiv, ...st.reihe.filter(x => !aktiv.includes(x))]; alles(); return "ok"; }},
-  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Paket, Kasse).",
+  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Preis, Kasse).",
    inputSchema: {type: "object", properties: {ansicht: {type: "string", enum: ["kiste", "bestellen"]}}, required: ["ansicht"]},
    execute: ({ansicht: a}) => { geh(a); return "ok"; }}
 ];
 
 function zeigeChat() {
-  $("chat-liste").innerHTML = st.chat.map(m => `<div class="msg ${m.role === "user" ? "ich" : "ki"}">${esc(m.content)}</div>`).join("") || `<div class="msg ki">Hallo! Sag mir, was in dein Buch soll, oder frag mich etwas über Elsdorf. Ich kann Funde suchen, ins Buch legen, Seiten sortieren und Texte schreiben.</div>`;
+  $("chat-liste").innerHTML = st.chat.map(m => `<div class="msg ${m.role === "user" ? "ich" : "ki"}">${esc(m.content)}</div>`).join("") || `<div class="msg ki">Hallo! Sag mir, was in dein Buch soll, oder frag mich etwas über ${esc(ORT)}. Ich kann Funde suchen, ins Buch legen, Seiten sortieren und Texte schreiben.</div>`;
   $("chat-liste").scrollTop = $("chat-liste").scrollHeight;
 }
 function chatAuf(frage) {
@@ -749,7 +862,7 @@ function chatAuf(frage) {
   $("chat-eingabe").focus();
 }
 function standZeile() {
-  return `Stand: ${st.buch.length} Funde im Buch, ${seitenZaehlen()} Seiten, Ansicht: ${ansicht}${offeneSeite ? ", geöffnete Seite: " + offeneSeite : ""}.`;
+  return `Stand: Ort ${ORT}, ${st.buch.length} Funde im Buch, ${seitenZaehlen()} Seiten, Ansicht: ${ansicht}${offeneSeite ? ", geöffnete Seite: " + offeneSeite : ""}.`;
 }
 async function werkzeugAusfuehren(name, input) {
   const w = WERKZEUGE.find(x => x.name === name);
@@ -768,10 +881,11 @@ async function ueberServer(frage, zeile) {
   st.api.push({role: "user", content: inhalt});
   let text = "";
   for (let runde = 0; runde < MAX_RUNDEN; runde++) {
-    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({messages: st.api}), signal: laeuft.signal});
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(zugang ? {messages: st.api, code: zugang.code} : {messages: st.api}), signal: laeuft.signal});
     if (!res.ok) {
       st.api.pop();
       if (res.status === 429) throw Object.assign(new Error(), {code: "rate_limited"});
+      if (res.status === 401) { zugangSetzen(null); zeigeKnoepfe(); throw new Error("Dein Zugangscode gilt nicht mehr. Bitte gib ihn noch einmal ein."); }
       if (res.status === 413) { st.api = []; throw new Error("Das Gespräch war zu lang. Ich fange neu an, frag bitte noch einmal."); }
       throw new Error(`Server antwortet mit ${res.status}`);
     }
@@ -804,12 +918,12 @@ async function senden(schnell, label) {
   const frage = schnell || $("chat-eingabe").value.trim();
   if (!frage || laeuft) return;
   if (!schnell && freiUebrig() === 0) return;
-  if (!schnell && SERVER) st.frei.n++;
+  if (!schnell && SERVER && !zugang) st.frei.n++;
   if (!sample && !SERVER) { $("chat-status").textContent = "Die KI ist hier noch nicht eingerichtet."; return; }
   $("chat-eingabe").value = "";
   st.chat.push({role: "user", content: label || frage}); sichern(); zeigeChat();
   const zeile = document.createElement("div"); zeile.className = "msg ki denkt"; zeile.textContent = "Denkt nach …"; $("chat-liste").append(zeile);
-  laeuft = new AbortController(); $("chat-senden").disabled = true;
+  laeuft = new AbortController(); $("chat-senden").disabled = true; verlauf.ki = true; verlauf.kiSchritt = false;
   try {
     st.chat.push({role: "assistant", content: sample ? await ueberClaude(zeile) : await ueberServer(frage, zeile)});
   } catch (e) {
@@ -817,7 +931,7 @@ async function senden(schnell, label) {
     st.chat.push({role: "assistant", content: t});
   }
   st.chat = st.chat.slice(-30);
-  laeuft = null; $("chat-senden").disabled = false; sichern(); zeigeChat(); zeigeKnoepfe();
+  laeuft = null; $("chat-senden").disabled = false; sichern(); verlauf.ki = false; zeigeChat(); zeigeKnoepfe();
   if (offeneSeite) oeffneSeite(offeneSeite);
 }
 
@@ -828,9 +942,11 @@ const EINBAENDE = [
   {id: "weinrot", name: "Leinen Weinrot", art: "leinen", farbe: "#6b2430"},
   {id: "tannengruen", name: "Leinen Tannengrün", art: "leinen", farbe: "#2f4a3a"},
   {id: "sand", name: "Leinen Sand", art: "leinen", farbe: "#cbb994", hell: true},
-  {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", bild: "img/uraufnahme.jpg"},
-  {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", bild: "img/tranchot.jpg"},
-  {id: "luftbild", name: "Luftbild heute", art: "bild", bild: "img/dop.jpg"}
+  {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", karte: "uraufnahme", bild: ""},
+  {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", karte: "tranchot", bild: ""},
+  {id: "luftbild", name: "Luftbild heute", art: "bild", karte: "dop", bild: ""},
+  {id: "messtisch", name: "Kartenbezug Messtischblatt", art: "bild", karte: "messtisch", bild: ""},
+  {id: "heutekarte", name: "Karte heute", art: "bild", karte: "heute", bild: ""}
 ];
 const ANSICHTEN = [["Gerade", "rotateX(0deg)"], ["Auf dem Tisch", "rotateX(38deg) rotateZ(-6deg)"], ["Von oben", "rotateX(58deg)"]];
 let bu = {blatt: 0, ansicht: 0, blaetter: []};
@@ -838,7 +954,7 @@ function einband() { return EINBAENDE.find(e => e.id === st.einband) || EINBAEND
 function einbandHtml(rueck) {
   const e = einband(), stil = e.art === "bild" ? `--ein:url('${e.bild}')` : `--ein:${e.farbe}`;
   if (rueck) return `<div class="einband ${e.art}" style="${stil}"><div class="${e.art === "bild" ? "schild" : ""}"><img src="img/${e.art === "bild" || e.hell ? "logo-papier" : "logo-hell"}.svg" alt="Unmapped" class="logo-r"><div class="klein"${e.art === "bild" ? ' style="color:#2b2a26"' : ""}>getunmapped.de</div></div></div>`;
-  const innen = `<div class="klein">1801 – heute</div><div class="linie"></div><div class="titel">Elsdorf</div><div class="unter">${esc(st.untertitel)}</div>`;
+  const innen = `<div class="klein">${esc(D.zeitraum || "1801 – heute")}</div><div class="linie"></div><div class="titel">${esc(ORT)}</div><div class="unter">${esc(st.untertitel)}</div>`;
   return `<div class="einband ${e.art}${e.hell ? " hell" : ""}" style="${stil}">${e.art === "bild" ? `<div class="schild" style="color:#2b2a26">${innen}</div>` : `<div>${innen}</div>`}</div>`;
 }
 function buehneBauen() {
@@ -875,7 +991,13 @@ function buehneZeigen() {
 }
 function blaettern(d) { bu.blatt = Math.max(0, Math.min(bu.blaetter.length, bu.blatt + d)); buehneZeigen(); }
 function buehneAuf() { $("buehne").hidden = false; formWahl(); buehneBauen(); $("bu-vor").focus(); }
-let wisch = null;
+let wisch = null, tischWisch = null, tischGewischt = false;
+// Wischen über das Buch am Tisch blättert (vor allem fürs Handy)
+$("at-buehne").addEventListener("pointerdown", e => { tischWisch = {x: e.clientX, y: e.clientY}; tischGewischt = false; });
+$("at-buehne").addEventListener("pointerup", e => {
+  if (!tischWisch) return; const dx = e.clientX - tischWisch.x, dy = e.clientY - tischWisch.y; tischWisch = null;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) && st.buch.length) { tischGewischt = true; tischBlaettern(dx < 0 ? 1 : -1); }
+});
 $("bu-tisch").addEventListener("pointerdown", e => { wisch = {x: e.clientX, t: Date.now()}; });
 $("bu-tisch").addEventListener("pointerup", e => {
   if (!wisch) return; const dx = e.clientX - wisch.x; wisch = null;
@@ -885,7 +1007,10 @@ $("bu-tisch").addEventListener("pointerup", e => {
 
 
 // --- Atelier: das Buch liegt beim Stöbern aufgeschlagen auf dem Tisch ---
-let tb = {spread: 0, flaechen: []};
+let tb = {spread: 0, pos: 1, flaechen: []};
+// Handy im Hochformat: eine Seite in voller Breite, seitenweise blättern (Max 20.12.2026)
+const EINZELN = matchMedia("(max-width:640px) and (orientation:portrait)");
+EINZELN.addEventListener?.("change", () => { if (ansicht === "kiste") tischbuch(); });
 function tischbuch(fokus) {
   const el = $("at-buch");
   if (!st.buch.length) {
@@ -901,8 +1026,20 @@ function tischbuch(fokus) {
   if (f.length % 2) f.push({h: `<div class="seite bu-vorsatz"></div>`, ids: [], key: ""});
   tb.flaechen = f;
   let ziel = -1;
-  if (fokus) { ziel = f.findIndex(x => x.ids.includes(fokus)); if (ziel >= 0) tb.spread = Math.floor(ziel / 2); }
+  if (fokus) { ziel = f.findIndex(x => x.ids.includes(fokus)); if (ziel >= 0) { tb.spread = Math.floor(ziel / 2); tb.pos = ziel; } }
   tb.spread = Math.max(0, Math.min(f.length / 2 - 1, tb.spread));
+  if (EINZELN.matches) {
+    tb.pos = Math.max(1, Math.min(f.length - 1, tb.pos));
+    if (tb.pos === f.length - 1 && f[tb.pos].key === "" && tb.pos > 1) tb.pos--;  // Füll-Vorsatz am Ende überspringen
+    const S = f[tb.pos], letzte = f.length - 1 - (f.at(-1).key === "" ? 1 : 0);
+    el.className = "at-buch buchs einzeln bind-" + bindung().id;
+    el.innerHTML = ringe() + `<div class="at-s at-rechts${tb.pos === ziel ? " neu" : ""}" data-tisch="${esc(S.key)}">${S.h}</div>`;
+    el.style.setProperty("--dicke", Math.min(10, 2 + Math.round(P.length / 5)) + "px");
+    const nr = (S.h.match(/class="nr[^"]*">(\d+)</) || [])[1];
+    $("at-info").textContent = `${nr ? "Seite " + nr : "Titel"} von ${seitenZaehlen()}`;
+    $("at-zurueck").disabled = tb.pos <= 1; $("at-vor").disabled = tb.pos >= letzte; $("at-gross").disabled = false;
+    return el.querySelector(".neu") || el;
+  }
   const L = f[2 * tb.spread], R = f[2 * tb.spread + 1];
   const neu = i => i === ziel ? " neu" : "";
   el.className = "at-buch buchs bind-" + bindung().id;
@@ -913,7 +1050,11 @@ function tischbuch(fokus) {
   $("at-zurueck").disabled = tb.spread === 0; $("at-vor").disabled = tb.spread >= f.length / 2 - 1; $("at-gross").disabled = false;
   return el.querySelector(".neu") || el;
 }
-function tischBlaettern(d) { tb.spread += d; tischbuch(); }
+function tischBlaettern(d) {
+  if (EINZELN.matches) { tb.pos += d; tb.spread = Math.floor(tb.pos / 2); }
+  else { tb.spread += d; tb.pos = 2 * tb.spread + 1; }
+  tischbuch();
+}
 function sichtbar(el) { const r = el.getBoundingClientRect(); return r.bottom > 40 && r.top < innerHeight - 90 && r.width > 0; }
 // Ein Fund fliegt sichtbar von der Karte ins Buch
 function fliegen(von, id) {
@@ -943,27 +1084,69 @@ async function druckenPdf(knopf) {
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
-  const DRUCK = new Set(D.druck || []);
-  const druckfassung = h => h.replace(/img\/([\w-]+)\.jpg/g, (m, n) => DRUCK.has(n) ? `img/druck/${n}.jpg` : m);
+  // Ganzseitige Karten im Druck als echtes Bild statt Hintergrund: Hintergründe lässt der Browser
+  // bei vielen großen Bildern sonst manchmal weg.
+  const druckfassung = h => h.replace(/<div class="seite voll" style="background-image:url\('([^']+)'\)">/g, '<div class="seite voll"><img class="vollbild" src="$1" alt="">')
+    .replace(/(src="|url\(['"]?)([^"')]+)/g, (m, a, u) => a + druckUrl(u));
   const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
+  await druckStarten(knopf, B, H, `Ortsbuch ${ORT} (${f.name})`);
+}
+
+// Druckfassung eines Bildes: vorbereitete Orte haben img/druck/, live gesammelte Bilder kommen
+// in großer Fassung direkt vom Archiv (WMS mit 2400 px, Commons 1920 px, Landesarchiv 2400 px)
+let DRUCKMAP = null;
+function druckUrl(u) {
+  if (!DRUCKMAP) {
+    DRUCKMAP = new Map();
+    for (const k of Object.values(D.karten)) if (k.druck) DRUCKMAP.set(k.bild, k.druck);
+    for (const f of D.funde) if (f.druck && f.bild) DRUCKMAP.set(f.bild, f.druck);
+  }
+  const roh = u.replace(/&amp;/g, "&");
+  if (DRUCKMAP.has(roh)) return DRUCKMAP.get(roh).replace(/&/g, "&amp;");
+  const DRUCK = new Set(D.druck || []);
+  return u.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
+}
+
+// Gemeinsamer Ablauf: Seitengröße setzen, Druckbilder abwarten, Druckdialog öffnen
+async function druckStarten(knopf, B, H, dateiname) {
+  const d = $("druck");
   let st0 = document.getElementById("druck-seitenstil");
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
   const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
-  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?(img\/druck\/[\w-]+\.jpg)/g)].map(m => m[1]))];
-  await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
-    ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
+  const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?([^"')]+)/g)].map(m => m[1].replace(/&amp;/g, "&")))];
+  // Alle Bilder laden und dekodieren, bevor der Druckdialog kommt. Die Hintergrundbilder bleiben
+  // bis nach dem Druck im Speicher (druckBilder), sonst fehlen große Karten in der Vorschau.
+  window.druckBilder = hg.map(u => { const i = new Image(); i.src = u; return i; });
+  await Promise.all([...d.querySelectorAll("img"), ...window.druckBilder].map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode?.().catch(() => {}))));
   await document.fonts?.ready;
-  const titel = document.title; document.title = `Ortsbuch Elsdorf (${f.name})`;
+  const titel = document.title; document.title = dateiname;
   document.body.classList.add("druckt");
   setTimeout(() => {
     window.print();
     document.title = titel; document.body.classList.remove("druckt");
     knopf.disabled = false; knopf.textContent = alt;
   }, 50);
+}
+
+// Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
+const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
+const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
+function posterHtml() {
+  const bild = k => druckUrl(kartenBild(k));
+  const liste = Object.keys(D.karten).map(k => [k, ...(POSTER_NAMEN[k] || [k.split(":")[1], "Luftbild"])]);
+  const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
+  return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von ${String((D.breiteM || 4400) / 1000).replace(".", ",")} Kilometern: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+}
+async function posterPdf(knopf) {
+  const d = $("druck");
+  d.style.removeProperty("--pw");
+  d.innerHTML = `<div class="druck-seite"><div class="druck-in">${posterHtml()}</div></div>`;
+  await druckStarten(knopf, 42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, `Poster ${ORT} (A2)`);
 }
 
 function zeigeBestellen() {
@@ -976,7 +1159,7 @@ function zeigeBestellen() {
     const nrv = Object.fromEntries(seiten.map(x => [x.key, x]));
   const kap = seitenBauen().filter(x => x.seiten).map(b => { const a = nrv[b.seiten[0].key].nr, l = nrv[b.seiten.at(-1).key], z = l.nr + l.n - 1; return `<li><button class="leise in-sprung" data-sprung="${esc(b.seiten[0].key)}">${esc(b.thema)}</button><span>S. ${a === z ? a : a + "–" + z}</span></li>`; }).join("");
   $("be-zusammen").innerHTML = n ? `<table class="be-tab">
-<tr><th>Ort</th><td>Elsdorf · ${esc(st.untertitel)}</td></tr>
+<tr><th>Ort</th><td>${esc(ORT)} · ${esc(st.untertitel)}</td></tr>
 <tr><th>Umfang</th><td>${s} Seiten aus ${n} ${n === 1 ? "Fund" : "Funden"}</td></tr>
 <tr><th>Format</th><td>${esc(format().name)}</td></tr>
 <tr><th>Bindung</th><td>${esc(bindung().name)}</td></tr>
@@ -985,11 +1168,14 @@ function zeigeBestellen() {
 <h2>Kapitel</h2><ol class="be-kap">${kap}</ol>` : `<p class="leer">Dein Buch ist noch leer. Geh zurück zum Gestalten und leg Funde hinein.</p>`;
   const offen = seiten.filter(x => x.funde && x.funde.some(offenerText));
   $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : "";
-  $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
-  const p = PAKETE.find(x => x.id === st.paket);
-  $("be-kasse").disabled = !n || !p || offen.length > 0;
+  const summe = PREIS.buch + (st.poster ? PREIS.poster : 0);
+  $("pakete").innerHTML = `<div class="paket an"><h3>Dein Ortsbuch als PDF</h3><ul><li>Druckfertiges PDF in deinem Format, mit 3 mm Beschnitt</li><li>Alle Seiten aus deiner Auswahl, Bilder in Druckqualität</li><li>Quellenliste mit Urheber und Lizenz zu jedem Bild und Text</li></ul><span class="preis">${euro(PREIS.buch)} · Einführungspreis, danach ${euro(PREIS.buchSpaeter)}</span></div>
+<label class="paket be-extra"><span><input type="checkbox" id="be-poster"${st.poster ? " checked" : ""}> <b>Dazu: Poster-PDF der Karte</b><br><small>Deine Karten durch die Zeit auf einem Blatt, druckfertig</small></span><span class="preis">+ ${euro(PREIS.poster)}</span></label>
+<p class="be-summe">Gesamt: <b>${euro(summe)}</b></p>`;
+  $("be-kasse").disabled = !n || offen.length > 0;
   if ($("be-kasse").disabled) $("be-fertig").hidden = true;
-  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : !p ? "Wähl ein Paket, dann geht es zur Kasse." : `Gewählt: ${p.name}. Prototyp: Die Kasse kommt mit dem Shop, Preise stehen noch nicht fest.`;
+  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : (BEZAHLT ? "" : "Du zahlst sicher bei Stripe. Danach bekommst du Download-Link und Zugangscode auch per E-Mail.");
+  if (BEZAHLT) { $("be-kasse").hidden = true; $("be-fertig").hidden = false; $("be-poster-pdf").hidden = !st.poster; $("be-bezahlt-text").innerHTML = `Danke für deinen Kauf. Der Link in deiner E-Mail bringt dich jederzeit hierher zurück. Dein Zugangscode: <b>${esc(BEZAHLT.code)}</b> (gilt bis ${BEZAHLT.bis.split("-").reverse().join(".")}), die KI ist schon freigeschaltet.`; }
 }
 
 // Inhaltsverzeichnis im Atelier: Kapitel aufschlagen, verschieben, herausnehmen
@@ -1005,7 +1191,7 @@ function springe(key) {
   if (ansicht !== "kiste") geh("kiste");
   tischbuch();
   const i = tb.flaechen.findIndex(x => x.key === key);
-  if (i >= 0) { tb.spread = Math.floor(i / 2); tischbuch(); }
+  if (i >= 0) { tb.spread = Math.floor(i / 2); tb.pos = i; tischbuch(); }
   $("at-buch").scrollIntoView({behavior: "smooth", block: "center"});
 }
 
@@ -1025,14 +1211,22 @@ function alles() {
   if (ansicht === "bestellen") zeigeBestellen();
   if (!$("inhalt").hidden) zeigeInhalt();
   leiste(); sichern();
+  $("at-undo").disabled = !verlauf.zurueck.length; $("at-redo").disabled = !verlauf.vor.length;
 }
 
 function geh(v) { ansicht = v; alles(); scrollTo({top: 0}); }
 
+document.addEventListener("submit", e => {
+  if (e.target.id !== "code-form") return;
+  e.preventDefault();
+  const c = $("code-feld").value.trim();
+  if (c) codeEinloesen(c);
+});
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) {
     const t = e.target.closest("[data-tisch]");
+    if (t && tischGewischt) { tischGewischt = false; return; }
     if (t) { if (t.dataset.tisch && t.dataset.tisch !== "zu") oeffneSeite(t.dataset.tisch); else if (st.buch.length) buehneAuf(); return; }
     const k = e.target.closest(".klick"); if (k) oeffneSeite(k.dataset.seite); return;
   }
@@ -1056,21 +1250,25 @@ document.addEventListener("click", e => {
     [st.reihe[a], st.reihe[c]] = [st.reihe[c], st.reihe[a]]; alles(); return;
   }
   if (b.dataset.frag != null) { chatAuf(""); if (b.dataset.frag) senden(b.dataset.frag); return; }
+  if (b.id === "code-auf") { codeOffen = true; codeMeldung = ""; zeigeCode(); $("code-feld").focus(); return; }
   if (b.dataset.schnell) { senden(b.dataset.schnell, b.dataset.label); return; }
   if (b.id === "chat-zu") { $("chat").hidden = true; return; }
   if (b.id === "chat-senden") { senden(); return; }
   if (b.id === "ki-knopf") { chatAuf(""); return; }
   if (b.id === "gross-zu") { schliesseSeite(); return; }
   if (b.id === "gross-speichern") { speichereSeite(); return; }
-  if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu Elsdorf.`); return; }
+  if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`); return; }
   if (b.id === "bu-zu") { $("buehne").hidden = true; return; }
   if (b.id === "bu-vor") { blaettern(1); return; }
   if (b.id === "bu-zurueck") { blaettern(-1); return; }
   if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; oeffneSeite(bu.key); } return; }
   if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
   if (b.id === "be-ansehen") { buehneAuf(); return; }
-  if (b.id === "be-kasse") { $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+  if (b.id === "be-kasse") { kasseStarten(b); return; }
+  if (b.id === "at-undo") { verlaufGehen(-1); return; }
+  if (b.id === "at-redo") { verlaufGehen(1); return; }
   if (b.id === "be-pdf") { druckenPdf(b); return; }
+  if (b.id === "be-poster-pdf") { posterPdf(b); return; }
   if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
   if (b.id === "inhalt-zu") { $("inhalt").hidden = true; return; }
   if (b.dataset.sprung) { if (b.dataset.bearbeiten) oeffneSeite(b.dataset.sprung); else springe(b.dataset.sprung); return; }
@@ -1081,7 +1279,6 @@ document.addEventListener("click", e => {
   if (b.id === "at-vor") { tischBlaettern(1); return; }
   if (b.id === "at-zurueck") { tischBlaettern(-1); return; }
   if (b.id === "chat-neu") { st.chat = []; st.api = []; sichern(); zeigeChat(); return; }
-  if (b.dataset.paket) { st.paket = st.paket === b.dataset.paket ? "" : b.dataset.paket; alles(); return; }
   if (b.dataset.ansicht) { geh(b.dataset.ansicht); return; }
   if (b.id === "weiter") { geh("bestellen"); return; }
   if (b.id === "zurueck") { geh("kiste"); return; }
@@ -1092,10 +1289,13 @@ document.addEventListener("change", e => {
   const id = e.target.id;
   if (id === "bu-format" || id === "be-format") { st.format = e.target.value; formatSetzen(); }
   else if (id === "bu-bindung" || id === "be-bindung") st.bindung = e.target.value;
+  else if (id === "be-poster") st.poster = e.target.checked;
   else return;
   alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
 });
 document.addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); verlaufGehen(e.shiftKey ? 1 : -1); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); verlaufGehen(1); return; }
   if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
   if (!$("buehne").hidden && e.key === "ArrowRight") blaettern(1);
@@ -1107,15 +1307,111 @@ if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine 
 else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
 addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde || []).map(f => ({Thema: f.thema, Art: f.etikett, Titel: f.titel, Jahr: f.jahr || "", Text: f.text || "", Quelle: f.quelle, Lizenz: f.lizenz, "Im Buch": st.buch.includes(f.id) ? "ja" : ""}))));
 
-fetch("data.json").then(r => r.json()).then(d => {
-  D = d;
+// --- Einstieg: Ortssuche, dann vorbereitete Daten laden oder live sammeln ---
+const normal = t => t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
+let ORTE = null;
+const LAENDER = {sh: "Schleswig-Holstein", hh: "Hamburg", ni: "Niedersachsen", hb: "Bremen", nw: "Nordrhein-Westfalen", he: "Hessen", rp: "Rheinland-Pfalz", bw: "Baden-Württemberg", by: "Bayern", sl: "Saarland", be: "Berlin", bb: "Brandenburg", mv: "Mecklenburg-Vorpommern", sn: "Sachsen", st: "Sachsen-Anhalt", th: "Thüringen"};
+const orteLaden = () => ORTE ||= fetch("orte-de.json").then(r => r.json());
+function ortsSuche() {
+  document.body.classList.add("suchmodus"); $("v-suche").hidden = false; document.title = "Ortsbuch-Werkstatt · Ort suchen";
+  const feld = $("su-feld"), liste = $("su-treffer");
+  const zeigen = async () => {
+    const q = normal(feld.value); if (q.length < 2) { liste.innerHTML = ""; return; }
+    const treffer = [];
+    for (const o of await orteLaden()) {
+      const n = normal(o[1]);
+      if (n.startsWith(q)) treffer.push([0, o, ""]); else if (n.includes(q)) treffer.push([1, o, ""]);
+      else { const t = o[5].find(x => normal(x).startsWith(q)); if (t) treffer.push([2, o, t]); }
+    }
+    treffer.sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], "de"));
+    liste.innerHTML = treffer.slice(0, 10).map(([, o, t]) => `<li><button data-ort="${o[0]}">${esc(t || o[1])}<small>${t ? `Ortsteil von ${esc(o[1])}, ` : ""}${LAENDER[o[7]] || ""}</small></button></li>`).join("")
+      || `<li class="leer">Kein Ort gefunden. Gesucht wird in allen Gemeinden und Ortsteilen in Deutschland.</li>`;
+  };
+  feld.addEventListener("input", zeigen);
+  $("su-form").addEventListener("submit", e => { e.preventDefault(); liste.querySelector("button")?.click(); });
+  liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
+  feld.focus();
+}
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Bildrechte prüfen", "Texte in eigenen Worten"];
+async function liveSammeln() {
+  const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
+  if (!eintrag) throw new Error("unbekannt");
+  const ablage = "ortsbuch-funde-" + SLUG;
+  try { const alt = JSON.parse(localStorage.getItem(ablage) || "null"); if (alt?.stand === RECHERCHE_STAND && alt.daten) return alt.daten; } catch {}
+  if (!SERVER) throw new Error("kein Server");
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false;
+  $("sa-titel").textContent = `Wir sammeln für ${eintrag[1]}`; document.title = `Ortsbuch-Werkstatt ${eintrag[1]}`;
+  $("sa-schritte").innerHTML = SCHRITTE.map(t => `<li>${esc(t)}</li>`).join("");
+  const daten = await Recherche.sammeln(eintrag, SERVER, text => {
+    const i = SCHRITTE.findIndex(t => text.startsWith(t));
+    if (i < 0) return;
+    [...$("sa-schritte").children].forEach((li, j) => { li.className = j === i ? "jetzt" : ""; if (j === i) li.textContent = text; });
+    $("sa-balken").style.width = Math.round((i + 1) / (SCHRITTE.length + 1) * 100) + "%";
+  });
+  $("sa-balken").style.width = "100%";
+  await Sonderseiten.ergaenzen(daten, SERVER);
+  try { localStorage.setItem(ablage, JSON.stringify({stand: RECHERCHE_STAND, daten})); } catch { /* voll: dann beim nächsten Mal neu */ }
+  document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
+  return daten;
+}
+const datenHolen = () => VORBEREITET[SLUG] ? fetch(VORBEREITET[SLUG]).then(r => r.json()) : liveSammeln();
+
+// --- Kasse: Zahlung bei Stripe, danach kommt der Käufer mit ?bestellung=<id> zurück ---
+const BESTELLUNG = (new URLSearchParams(location.search).get("bestellung") || "").toLowerCase().replace(/[^a-f0-9]/g, "");
+let BEZAHLT = null;
+async function kasseStarten(knopf) {
+  const meldung = $("paket-wahl"); knopf.disabled = true; meldung.textContent = "Einen Moment, du gehst zur Kasse …";
+  try {
+    const korper = {kasse: {slug: SLUG, ortName: ORT, poster: !!st.poster, stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}};
+    if (!VORBEREITET[SLUG]) korper.kasse.daten = D;   // live gesammelte Funde, damit der Download auf jedem Gerät dasselbe Buch ergibt
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(korper)});
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.url) throw new Error(j.fehler || "Die Kasse ist gerade nicht erreichbar.");
+    sichern(); location.href = j.url;
+  } catch (e) { meldung.textContent = e.message; knopf.disabled = false; }
+}
+// Nach der Zahlung: Buchstand, Funde und Zugangscode vom Server holen. Die Mail kann ein paar Sekunden später kommen als die Zahlung, deshalb wird kurz gewartet.
+async function bestellungVorbereiten() {
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-titel").textContent = "Deine Bestellung"; $("sa-schritte").innerHTML = ""; $("sa-text").textContent = "Wir holen dein Buch.";
+  let a = null;
+  for (let i = 0; i < 20; i++) {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({abholen: BESTELLUNG})});
+    a = await res.json().catch(() => ({}));
+    if (a.status === "bezahlt" || a.status === "unbekannt" || !res.ok) break;
+    $("sa-text").textContent = "Die Zahlung wird bestätigt …"; await new Promise(r => setTimeout(r, 3000));
+  }
+  if (a?.status !== "bezahlt") throw new Error(a?.status === "unbekannt" ? "bestellung_unbekannt" : "bestellung_offen");
+  BEZAHLT = a;
+  try { localStorage.setItem(KEY, JSON.stringify({...a.stand, poster: a.poster, chat: [], api: []})); } catch {}
+  Object.assign(st, a.stand, {poster: a.poster});
+  if (a.ortsfunde) { try { localStorage.setItem("ortsbuch-funde-" + SLUG, JSON.stringify({stand: RECHERCHE_STAND, daten: a.ortsfunde})); } catch {} }
+  zugangSetzen({code: a.code, bis: a.bis});
+  ansicht = "bestellen";
+  document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
+}
+if (!SLUG) ortsSuche();
+else (BESTELLUNG ? bestellungVorbereiten() : Promise.resolve()).then(datenHolen).then(d => {
+  D = d; ORT = D.ort || ORT; document.querySelectorAll(".ort-txt").forEach(e => e.textContent = ORT);
+  document.title = `Ortsbuch-Werkstatt ${ORT}`; $("ort-name").textContent = ORT;
+  // Einbände mit Kartenbezug: nur Karten, die es für diesen Ort gibt
+  for (let i = EINBAENDE.length - 1; i >= 0; i--) { const e = EINBAENDE[i]; if (e.karte) { if (D.karten[e.karte]) e.bild = D.karten[e.karte].bild; else EINBAENDE.splice(i, 1); } }
   const ids = new Set(D.funde.map(f => f.id));
   st.buch = st.buch.filter(x => ids.has(x)); st.spaeter = st.spaeter.filter(x => ids.has(x));
   for (const t of THEMEN) if (!st.reihe.includes(t)) st.reihe.push(t);
   $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
   const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } formatSetzen(); alles(); document.fonts?.ready.then(() => { messCache.clear(); alles(); }); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
-}).catch(() => { $("wand").innerHTML = `<p class="leer">Die Funde konnten nicht geladen werden.</p>`; });
+}).catch(e => {
+  if (e?.message === "unbekannt") { location.search = ""; return; }
+  if (e?.message === "bestellung_unbekannt" || e?.message === "bestellung_offen") {
+    document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-schritte").innerHTML = ""; $("sa-titel").textContent = e.message === "bestellung_offen" ? "Zahlung noch nicht bestätigt" : "Bestellung nicht gefunden";
+    $("sa-text").innerHTML = e.message === "bestellung_offen" ? `Die Zahlung ist noch nicht bei uns angekommen. Bitte lade diese Seite in einer Minute neu oder schreib an <a href="mailto:hello@getunmapped.de">hello@getunmapped.de</a>.` : `Diesen Download-Link kennen wir nicht (mehr). Bitte schreib an <a href="mailto:hello@getunmapped.de">hello@getunmapped.de</a>.`;
+    return;
+  }
+  document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false; $("sa-titel").textContent = "Das hat nicht geklappt";
+  $("sa-text").innerHTML = `Die Funde konnten gerade nicht gesammelt werden. Bitte versuch es gleich noch einmal. <a href="?">Zur Ortssuche</a>`;
+  $("sa-schritte").innerHTML = ""; console.warn(e);
+});
 }
 </script>
 </body>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Zugangscodes · Ortsbuch-Werkstatt</title>
+<style>
+body{font:16px/1.5 "Public Sans",Arial,sans-serif;max-width:560px;margin:40px auto;padding:0 18px;background:#f6f1e8;color:#2b2a26}
+h1{font-weight:500}label{display:grid;gap:4px;margin:14px 0}input,button{font:inherit;min-height:42px;padding:6px 10px;border-radius:6px;border:1px solid #c2a68a}
+button{background:#b8862e;color:#fff;border:0;cursor:pointer}small{color:#6b6458}
+pre{background:#fff;border:1px solid #d9cdb8;border-radius:6px;padding:12px;font-size:17px;letter-spacing:.04em;user-select:all}
+</style>
+</head>
+<body>
+<h1>Zugangscodes erzeugen</h1>
+<p><small>Nur für Unmapped. Das Secret bleibt in diesem Browser: Es wird nicht gesendet und nicht gespeichert. Es muss dasselbe sein wie <code>ZUGANG_SECRET</code> im Cloudflare-Worker.</small></p>
+<form id="f">
+  <label>Secret<input id="secret" type="password" autocomplete="off" required></label>
+  <label>Gültig bis<input id="bis" type="date" required></label>
+  <label>Anzahl<input id="anzahl" type="number" min="1" max="200" value="1" required></label>
+  <button>Codes erzeugen</button>
+</form>
+<pre id="aus" hidden></pre>
+<script type="module">
+// Gleiche Rechnung wie werkstatt-server/src/zugang.js
+const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ", START = Date.UTC(2026, 0, 1), TAG = 86400000;
+function base32(bytes) { let bits = 0, wert = 0, aus = ""; for (const b of bytes) { wert = (wert << 8) | b; bits += 8; while (bits >= 5) { aus += ALPHABET[(wert >>> (bits - 5)) & 31]; bits -= 5; } } return aus; }
+async function code(secret, bis) {
+  const tage = Math.round((Date.parse(bis) - START) / TAG), n = new Uint8Array(5);
+  n[0] = tage >> 8; n[1] = tage & 255; crypto.getRandomValues(n.subarray(2));
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), {name: "HMAC", hash: "SHA-256"}, false, ["sign"]);
+  const alles = new Uint8Array(10); alles.set(n); alles.set(new Uint8Array(await crypto.subtle.sign("HMAC", k, n)).slice(0, 5), 5);
+  return base32(alles).match(/.{4}/g).join("-");
+}
+const d = new Date(); d.setMonth(d.getMonth() + 3);
+document.getElementById("bis").value = d.toISOString().slice(0, 10);
+document.getElementById("f").addEventListener("submit", async e => {
+  e.preventDefault();
+  const s = document.getElementById("secret").value, bis = document.getElementById("bis").value, n = +document.getElementById("anzahl").value;
+  const liste = []; for (let i = 0; i < n; i++) liste.push(await code(s, bis));
+  const aus = document.getElementById("aus"); aus.hidden = false; aus.textContent = liste.join("\n");
+});
+</script>
+</body>
+</html>
