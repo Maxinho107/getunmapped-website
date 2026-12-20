@@ -1,4 +1,4 @@
-// Live-Recherche der Ortsbuch-Werkstatt: sammelt für einen Ort in NRW alles, was offene
+// Live-Recherche der Ortsbuch-Werkstatt: sammelt für einen Ort in Deutschland alles, was offene
 // Quellen kennen, und baut daraus dieselben Daten wie eine vorbereitete data.json.
 //
 // Datenabfragen laufen über den Werkstatt-Server (Zwischenspeicher, keine IP des Nutzers
@@ -9,11 +9,15 @@
 
 const Recherche = (() => {
   const WMS = "https://www.wms.nrw.de/geobasis/";
+  // Kartendienste: laender = Bundesländer, die der Dienst abdeckt ("alle" = ganz Deutschland).
+  // Neue Länderdienste hier eintragen; die Abdeckung wird je Ort zusätzlich am Bild geprüft.
   const KARTEN = {
-    tranchot: {dienst: "wms_nw_tranchot", ebene: "nw_tranchot", format: "image/png", zeit: "1801–1828", titel: "Tranchot-Karte"},
-    uraufnahme: {dienst: "wms_nw_uraufnahme", ebene: "nw_uraufnahme_rw", format: "image/png", zeit: "1836–1850", titel: "Preußische Uraufnahme"},
-    neuaufnahme: {dienst: "wms_nw_neuaufnahme", ebene: "nw_neuaufnahme", format: "image/png", zeit: "1891–1912", titel: "Preußische Neuaufnahme"},
-    dop: {dienst: "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute"},
+    tranchot: {basis: WMS + "wms_nw_tranchot", ebene: "nw_tranchot", format: "image/png", zeit: "1801–1828", titel: "Tranchot-Karte", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
+    uraufnahme: {basis: WMS + "wms_nw_uraufnahme", ebene: "nw_uraufnahme_rw", format: "image/png", zeit: "1836–1850", titel: "Preußische Uraufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
+    neuaufnahme: {basis: WMS + "wms_nw_neuaufnahme", ebene: "nw_neuaufnahme", format: "image/png", zeit: "1891–1912", titel: "Preußische Neuaufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
+    messtisch: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "messtischblatt_vor_1945", format: "image/png", zeit: "1922–1945", titel: "Messtischblatt", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
+    dop: {basis: WMS + "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
+    heute: {basis: "https://sgx.geodatenzentrum.de/wms_topplus_open", ebene: "web", format: "image/jpeg", zeit: "aktuell", titel: "Karte heute", laender: "alle", credit: `© BKG ${new Date().getFullYear()}, Datenquellen: sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html`, lizenz: "dl-de/by-2-0"},
   };
   const DOP_JAHRE = [[1970, 1972, 1975, 1968, 1965], [1998, 1997, 1999, 1996, 2000], [2010, 2009, 2011, 2008, 2012]];
   const VORSCHAU_PX = 640, DRUCK_PX = 2400;
@@ -74,10 +78,10 @@ const Recherche = (() => {
     return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(x => x.toFixed(6)).join(",");
   }
   function wmsUrl(k, ort, px, format) {
-    const e = k.startsWith("hist_dop:") ? {dienst: "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : KARTEN[k];
+    const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : KARTEN[k];
     const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
       BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
-    return WMS + e.dienst + "?" + p;
+    return e.basis + "?" + p;
   }
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
   function abdeckung(url) {
@@ -194,6 +198,7 @@ const Recherche = (() => {
 
   const DDB = "https://api.deutsche-digitale-bibliothek.de";
   async function luftbilder(ort, melden) {
+    if (ort.land !== "nw") return []; // Hansa-Luftbilder liegen im Landesarchiv NRW; sonst träfen gleichnamige NRW-Orte
     const namen = [ort.name, ...ort.teile];
     const q = `(${namen.map(n => `"${n}"`).join(" OR ")}) AND (Luftbild OR Schrägluftbild OR Hansa)`;
     const docs = (await holen(`${DDB}/2/search/index/search/select?` + new URLSearchParams({q, rows: 150, fl: "id,title,provider_fct"}))).response.docs;
@@ -249,19 +254,20 @@ const Recherche = (() => {
 
   async function karten(ort) {
     const ergebnis = {};
-    await Promise.all(Object.keys(KARTEN).map(async k => {
-      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= 0.9) ergebnis[k] = k;
+    const passt = k => KARTEN[k].laender === "alle" || KARTEN[k].laender.includes(ort.land);
+    await Promise.all(Object.keys(KARTEN).filter(passt).map(async k => {
+      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= 0.9) ergebnis[k] = 1;
     }));
-    for (const jahre of DOP_JAHRE) for (const j of jahre) {
+    if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
     }
-    const reihe = ["tranchot", "uraufnahme", "neuaufnahme", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop"];
+    const reihe = ["tranchot", "uraufnahme", "neuaufnahme", "messtisch", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
     const out = {};
     for (const k of reihe) if (ergebnis[k]) {
-      const jahr = k.split(":")[1];
-      out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || KARTEN[k].zeit,
-        credit: jahr && +jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW",
-        lizenz: jahr && +jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0"};
+      const jahr = k.split(":")[1], e = KARTEN[k] || {};
+      out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit,
+        credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
+        lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
     }
     return out;
   }
@@ -284,9 +290,9 @@ const Recherche = (() => {
 
   async function sammeln(eintrag, server, melden = () => {}) {
     SERVER = server;
-    const [slug, name, lat, lon, km2, teile, q] = eintrag;
+    const [slug, name, lat, lon, km2, teile, q, land] = eintrag;
     const r = Math.sqrt((km2 || 30) / Math.PI);
-    const ort = {slug, name, lat, lon, q, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
+    const ort = {slug, name, lat, lon, q, land, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
       fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
     const funde = [];
     const schritt = async (text, f) => { melden(text); try { const neu = await f(); funde.push(...neu); return neu; } catch (e) { console.warn(text, e); return []; } };
@@ -297,8 +303,8 @@ const Recherche = (() => {
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
       funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : e === "dop" ? "Luftbild" : "Karte",
         titel: e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : KARTEN[k].zeit,
-        text: `${e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: K[k].lizenz,
-        link: "https://www.wms.nrw.de/", ebene: e, bild: K[k].bild});
+        text: `${e === "hist_dop" ? "Luftbilder" : KARTEN[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        link: K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
     }
     if (K.uraufnahme) funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
       text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
@@ -325,7 +331,7 @@ const Recherche = (() => {
     await umschreiben(fertig, melden);
     const geschichten = fertig.filter(f => !f.kuladig || f.eigenerText);
     geschichten.forEach(f => delete f.kuladig);
-    return {ort: name, slug, live: true, zeitraum: K.tranchot ? "1801 – heute" : K.uraufnahme ? "1836 – heute" : "1891 – heute",
+    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.tranchot ? "1801 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
       titelkarte: Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 

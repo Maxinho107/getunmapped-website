@@ -91,7 +91,7 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .leiste button.leise{background:none;color:#f4eee2;border-color:#6d675b}
 .seiten{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr));gap:14px}
 .seite{aspect-ratio:1;background:#fbf7ef;color:#2b2a26;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.18),0 6px 16px rgba(0,0,0,.08);position:relative;overflow:hidden;padding:11%;font-size:9px;line-height:1.3}
-.seite.voll{padding:0;background:#ccc center/cover}
+.seite.voll{padding:0;background:#ccc center/cover}.seite.voll:has(>.vollbild){isolation:isolate}.vollbild{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1}
 .seite .k{font:600 6px "Public Sans",Arial,sans-serif;color:#9a6f22;letter-spacing:.06em;text-transform:uppercase}
 .seite .t{font-size:15px;line-height:1.05;margin:3px 0 6px}
 .seite .l{height:3px;background:#d9cfbd;border-radius:2px;margin:4px 0}
@@ -357,7 +357,7 @@ body.am-tisch.bestellen-an{}
 <section id="v-suche" class="suche" hidden>
   <div class="su-karte">
     <h1>Dein Ortsbuch</h1>
-    <p>Such deinen Ort in NRW. Wir sammeln dazu alte Karten, Luftbilder, Fotos, Geschichten und Zahlen aus offenen Archiven, und du baust daraus dein eigenes Buch.</p>
+    <p>Such deinen Ort. Wir sammeln dazu alte Karten, Luftbilder, Fotos, Geschichten und Zahlen aus offenen Archiven, und du baust daraus dein eigenes Buch.</p>
     <form id="su-form" role="search"><input id="su-feld" type="search" placeholder="Ort oder Ortsteil, z. B. Monschau" autocomplete="off" aria-label="Ort suchen"><button>Suchen</button></form>
     <ul id="su-treffer" class="su-treffer" aria-live="polite"></ul>
     <p class="su-bsp">Fertige Beispiele: <a href="?ort=elsdorf">Elsdorf</a> · <a href="?ort=monschau">Monschau</a></p>
@@ -511,7 +511,7 @@ window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 // Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
 const PREIS = {buch: 9.90, buchSpaeter: 14.90, poster: 4.90};
 const euro = x => x.toFixed(2).replace(".", ",") + " €";
-const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", dop: "Heute"};
+const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
 
 function verlaufSvg(reihe) {
   const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
@@ -578,7 +578,9 @@ const EPOCHE_TEXT = {
   tranchot: "Französische Ingenieure unter Jean Joseph Tranchot begannen 1801, das Rheinland zu vermessen. Nach 1815 setzten preußische Offiziere unter Karl von Müffling die Arbeit fort.",
   uraufnahme: "Die Preußische Uraufnahme entstand zwischen 1836 und 1850. Sie ist farbig: Grün für Gärten und Wiesen, Braun für Wege, gepunktet die Heide.",
   neuaufnahme: "Die Preußische Neuaufnahme entstand zwischen 1891 und 1912. Sie zeigt Bahnlinien, Ziegeleien und das neue Netz aus geraden Feldwegen.",
-  dop: "Das aktuelle Luftbild von Geobasis NRW."
+  messtisch: "Das Messtischblatt im Maßstab 1:25.000 war die genaue Landkarte der ersten Hälfte des 20. Jahrhunderts. Es zeigt Wege, Häuser, Wald und Gewässer so, wie sie damals vermessen wurden.",
+  dop: "Das aktuelle Luftbild von Geobasis NRW.",
+  heute: "Die heutige Karte des Bundesamts für Kartographie und Geodäsie zeigt denselben Ausschnitt."
 };
 const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
 const fundText = f => st.fundtexte[f.id] ?? f.text ?? "";
@@ -941,7 +943,9 @@ const EINBAENDE = [
   {id: "sand", name: "Leinen Sand", art: "leinen", farbe: "#cbb994", hell: true},
   {id: "uraufnahme", name: "Kartenbezug Uraufnahme", art: "bild", karte: "uraufnahme", bild: ""},
   {id: "tranchot", name: "Kartenbezug Tranchot", art: "bild", karte: "tranchot", bild: ""},
-  {id: "luftbild", name: "Luftbild heute", art: "bild", karte: "dop", bild: ""}
+  {id: "luftbild", name: "Luftbild heute", art: "bild", karte: "dop", bild: ""},
+  {id: "messtisch", name: "Kartenbezug Messtischblatt", art: "bild", karte: "messtisch", bild: ""},
+  {id: "heutekarte", name: "Karte heute", art: "bild", karte: "heute", bild: ""}
 ];
 const ANSICHTEN = [["Gerade", "rotateX(0deg)"], ["Auf dem Tisch", "rotateX(38deg) rotateZ(-6deg)"], ["Von oben", "rotateX(58deg)"]];
 let bu = {blatt: 0, ansicht: 0, blaetter: []};
@@ -1079,7 +1083,10 @@ async function druckenPdf(knopf) {
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
-  const druckfassung = h => h.replace(/(src="|url\(['"]?)([^"')]+)/g, (m, a, u) => a + druckUrl(u));
+  // Ganzseitige Karten im Druck als echtes Bild statt Hintergrund: Hintergründe lässt der Browser
+  // bei vielen großen Bildern sonst manchmal weg.
+  const druckfassung = h => h.replace(/<div class="seite voll" style="background-image:url\('([^']+)'\)">/g, '<div class="seite voll"><img class="vollbild" src="$1" alt="">')
+    .replace(/(src="|url\(['"]?)([^"')]+)/g, (m, a, u) => a + druckUrl(u));
   const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
@@ -1110,8 +1117,10 @@ async function druckStarten(knopf, B, H, dateiname) {
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
   const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
   const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?([^"')]+)/g)].map(m => m[1].replace(/&amp;/g, "&")))];
-  await Promise.all([...[...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })),
-    ...hg.map(u => new Promise(r => { const i = new Image(); i.onload = i.onerror = r; i.src = u; }))]);
+  // Alle Bilder laden und dekodieren, bevor der Druckdialog kommt. Die Hintergrundbilder bleiben
+  // bis nach dem Druck im Speicher (druckBilder), sonst fehlen große Karten in der Vorschau.
+  window.druckBilder = hg.map(u => { const i = new Image(); i.src = u; return i; });
+  await Promise.all([...d.querySelectorAll("img"), ...window.druckBilder].map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode?.().catch(() => {}))));
   await document.fonts?.ready;
   const titel = document.title; document.title = dateiname;
   document.body.classList.add("druckt");
@@ -1123,14 +1132,14 @@ async function druckStarten(knopf, B, H, dateiname) {
 }
 
 // Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
-const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], dop: ["Heute", "Luftbild"]};
+const POSTER_NAMEN = {tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
 const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
 function posterHtml() {
   const bild = k => druckUrl(kartenBild(k));
   const liste = Object.keys(D.karten).map(k => [k, ...(POSTER_NAMEN[k] || [k.split(":")[1], "Luftbild"])]);
   const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
   return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
-<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von 4,4 Kilometern: von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von ${String((D.breiteM || 4400) / 1000).replace(".", ",")} Kilometern: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
 async function posterPdf(knopf) {
   const d = $("druck");
@@ -1299,7 +1308,8 @@ addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde ||
 // --- Einstieg: Ortssuche, dann vorbereitete Daten laden oder live sammeln ---
 const normal = t => t.toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/[^a-z0-9]+/g, " ").trim();
 let ORTE = null;
-const orteLaden = () => ORTE ||= fetch("orte-nrw.json").then(r => r.json());
+const LAENDER = {sh: "Schleswig-Holstein", hh: "Hamburg", ni: "Niedersachsen", hb: "Bremen", nw: "Nordrhein-Westfalen", he: "Hessen", rp: "Rheinland-Pfalz", bw: "Baden-Württemberg", by: "Bayern", sl: "Saarland", be: "Berlin", bb: "Brandenburg", mv: "Mecklenburg-Vorpommern", sn: "Sachsen", st: "Sachsen-Anhalt", th: "Thüringen"};
+const orteLaden = () => ORTE ||= fetch("orte-de.json").then(r => r.json());
 function ortsSuche() {
   document.body.classList.add("suchmodus"); $("v-suche").hidden = false; document.title = "Ortsbuch-Werkstatt · Ort suchen";
   const feld = $("su-feld"), liste = $("su-treffer");
@@ -1312,8 +1322,8 @@ function ortsSuche() {
       else { const t = o[5].find(x => normal(x).startsWith(q)); if (t) treffer.push([2, o, t]); }
     }
     treffer.sort((a, b) => a[0] - b[0] || a[1][1].localeCompare(b[1][1], "de"));
-    liste.innerHTML = treffer.slice(0, 8).map(([, o, t]) => `<li><button data-ort="${o[0]}">${esc(t || o[1])}${t ? `<small>Ortsteil von ${esc(o[1])}</small>` : ""}</button></li>`).join("")
-      || `<li class="leer">Kein Ort in NRW gefunden. Bisher gibt es Ortsbücher nur für Nordrhein-Westfalen.</li>`;
+    liste.innerHTML = treffer.slice(0, 10).map(([, o, t]) => `<li><button data-ort="${o[0]}">${esc(t || o[1])}<small>${t ? `Ortsteil von ${esc(o[1])}, ` : ""}${LAENDER[o[7]] || ""}</small></button></li>`).join("")
+      || `<li class="leer">Kein Ort gefunden. Gesucht wird in allen Gemeinden und Ortsteilen in Deutschland.</li>`;
   };
   feld.addEventListener("input", zeigen);
   $("su-form").addEventListener("submit", e => { e.preventDefault(); liste.querySelector("button")?.click(); });
