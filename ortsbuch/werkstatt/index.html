@@ -237,7 +237,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .buchs .seite .txt{margin:.3em 0 .6em}
 .buchs .seite .nr,.seite .nr{right:6%;left:auto;bottom:3.5%}
 .buchs .seite .nr.li,.seite .nr.li{left:6%;right:auto}
-.seite .wap-m{display:block;width:26%;margin:0 auto 12%}
+.seite .wap-m{display:block;width:calc(var(--pw,200px)*.16);margin:0 auto 1.6em}
 .seite .logo-s{display:block;width:52%;margin:0 auto 6%}
 .einband .logo-r{display:block;width:calc(var(--pw)*.34);margin:0 auto 1em}
 .messbox{position:absolute;left:-10000px;top:0;--pw:400px;width:400px;height:calc(400px*var(--r));visibility:hidden;pointer-events:none}
@@ -294,6 +294,22 @@ body.am-tisch.bestellen-an{}
 .in-zeile button:not(.in-sprung){min-height:34px;width:36px;padding:0}
 .at-steuer .bu-wahl button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid #fffdf8;box-shadow:0 0 0 1px #b6a88c;background:var(--ein);background-size:cover;background-position:center}
 .at-steuer .bu-wahl button.an{box-shadow:0 0 0 3px #e8c77a}
+
+/* Druckfassung */
+#druck{display:none}
+.be-fertig{margin-top:16px;padding:14px;border:1px solid var(--gold);border-radius:10px;background:var(--karte)}
+.be-fertig h2{margin:0 0 6px}.be-fertig p{margin:0 0 10px}
+@media print{
+  body.druckt{background:none!important;padding:0!important;margin:0}
+  body.druckt>*:not(#druck){display:none!important}
+  body.druckt #druck{display:block}
+  .druck-seite{position:relative;overflow:hidden;break-after:page;page-break-after:always;background:#fbf7ef;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .druck-seite:last-child{break-after:auto;page-break-after:auto}
+  .druck-in{position:absolute;inset:0.3cm}
+  .druck-seite.anschnitt .druck-in{inset:0}
+  .druck-in .seite{width:100%;height:100%;box-shadow:none!important;border-radius:0!important;aspect-ratio:auto}
+  .druck-in .einband{border-radius:0;box-shadow:none}
+}
 </style>
 </head>
 <body>
@@ -341,8 +357,15 @@ body.am-tisch.bestellen-an{}
     <p class="hinweis">Format und Bindung sind nur für die Darstellung. Du bekommst druckfertige Dateien in deinem Format und lässt sie bei einer Druckerei deiner Wahl drucken und binden.</p>
     <button id="be-kasse" class="be-kasse">Zur Kasse</button>
     <p class="hinweis" id="paket-wahl"></p>
+    <div id="be-fertig" class="be-fertig" hidden>
+      <h2>Dein Ortsbuch ist fertig</h2>
+      <p>Prototyp: Hier sitzt später die Kasse. Jetzt geht es direkt zur Datei.</p>
+      <button id="be-pdf" class="be-kasse">PDF speichern</button>
+      <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder haben im Prototyp noch Vorschau-Qualität, die Druckfassung kommt mit dem Shop.</p>
+    </div>
   </div>
 </section>
+<div id="druck" class="buchs" aria-hidden="true"></div>
 <div id="inhalt" class="gross" hidden role="dialog" aria-label="Inhalt des Buchs">
   <div class="gross-in inhalt-in">
     <div class="chat-kopf"><b>Inhalt</b><button class="leise" id="inhalt-zu" aria-label="Schließen">×</button></div>
@@ -911,6 +934,33 @@ function fliegen(von, id) {
   ], {duration: 720, easing: "cubic-bezier(.45,.05,.3,1)"}).onfinish = () => { el.remove(); if (ziel.id === "zahl") ziel.animate([{transform: "scale(1)"}, {transform: "scale(1.12)", color: "#e8c77a"}, {transform: "scale(1)"}], {duration: 450}); };
 }
 
+
+// --- Druckfassung: jede Seite im Endformat mit 3 mm Beschnitt, gespeichert über den Druckdialog ---
+const BESCHNITT = 0.3; // cm je Seite
+async function druckenPdf(knopf) {
+  const f = format(), B = f.b + 2 * BESCHNITT, H = f.h + 2 * BESCHNITT;
+  const seiten = [];
+  for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
+  const vorsatz = `<div class="seite bu-vorsatz"></div>`;
+  const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)];
+  const d = $("druck");
+  d.style.setProperty("--pw", f.b + "cm");
+  d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
+  let st0 = document.getElementById("druck-seitenstil");
+  if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
+  st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
+  const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
+  await Promise.all([...d.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  await document.fonts?.ready;
+  const titel = document.title; document.title = `Ortsbuch Elsdorf (${f.name})`;
+  document.body.classList.add("druckt");
+  setTimeout(() => {
+    window.print();
+    document.title = titel; document.body.classList.remove("druckt");
+    knopf.disabled = false; knopf.textContent = alt;
+  }, 50);
+}
+
 function zeigeBestellen() {
   formWahl();
   const el = $("be-buch");
@@ -933,6 +983,7 @@ function zeigeBestellen() {
   $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
   const p = PAKETE.find(x => x.id === st.paket);
   $("be-kasse").disabled = !n || !p || offen.length > 0;
+  if ($("be-kasse").disabled) $("be-fertig").hidden = true;
   $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : !p ? "Wähl ein Paket, dann geht es zur Kasse." : `Gewählt: ${p.name}. Prototyp: Die Kasse kommt mit dem Shop, Preise stehen noch nicht fest.`;
 }
 
@@ -1013,7 +1064,8 @@ document.addEventListener("click", e => {
   if (b.id === "bu-bearbeiten") { if (bu.key) { $("buehne").hidden = true; oeffneSeite(bu.key); } return; }
   if (b.id === "bu-bestellen") { $("buehne").hidden = true; geh("bestellen"); return; }
   if (b.id === "be-ansehen") { buehneAuf(); return; }
-  if (b.id === "be-kasse") { $("paket-wahl").textContent = "Prototyp: Hier ginge es zur Kasse. Der Shop folgt."; return; }
+  if (b.id === "be-kasse") { $("be-fertig").hidden = false; $("be-fertig").scrollIntoView({behavior: "smooth", block: "center"}); return; }
+  if (b.id === "be-pdf") { druckenPdf(b); return; }
   if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
   if (b.id === "inhalt-zu") { $("inhalt").hidden = true; return; }
   if (b.dataset.sprung) { if (b.dataset.bearbeiten) oeffneSeite(b.dataset.sprung); else springe(b.dataset.sprung); return; }
