@@ -96,11 +96,13 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .gruppe{display:flex;align-items:center;gap:8px;margin:22px 0 10px}
 .gruppe h2{margin:0;flex:1}
 .gruppe button{min-height:36px;width:40px;padding:0}
-.pakete{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin-top:10px}
+.pakete{display:grid;grid-template-columns:1fr;gap:12px;margin-top:10px}
 .paket{background:var(--karte);border:1px solid var(--linie);border-radius:10px;padding:18px;display:flex;flex-direction:column;gap:6px;text-align:left;color:var(--ink);font:inherit;min-height:0}
 .paket.an{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
 .paket h3{margin:0;font-size:22px;font-weight:500}
 .paket ul{margin:4px 0 0;padding-left:18px;font-size:15.5px}
+.be-extra{flex-direction:row;align-items:center;justify-content:space-between;cursor:pointer}.be-extra .preis{margin:0}.be-extra input{accent-color:var(--gold);width:18px;height:18px;vertical-align:-3px}
+.be-summe{grid-column:1/-1;margin:0;text-align:right;font:15px "Public Sans",sans-serif}
 .paket .preis{font:600 13px "Public Sans",Arial,sans-serif;color:var(--gold-tief);margin-top:auto}
 .hinweis{font:12.5px "Public Sans",Arial,sans-serif;color:var(--hell);margin:14px 0}
 .leer{padding:30px 0;color:var(--hell)}
@@ -353,7 +355,7 @@ body.am-tisch.bestellen-an{}
     <div class="at-kiste-kopf"><b>Deine Bestellung</b><span>Zusammenfassung</span></div>
     <div id="be-zusammen"></div>
     <div id="be-offen"></div>
-    <h2>Paket wählen</h2>
+    <h2>Das bekommst du</h2>
     <div class="pakete" id="pakete"></div>
     <p class="hinweis">Format und Bindung sind nur für die Darstellung. Du bekommst druckfertige Dateien in deinem Format und lässt sie bei einer Druckerei deiner Wahl drucken und binden.</p>
     <button id="be-kasse" class="be-kasse">Zur Kasse</button>
@@ -416,16 +418,14 @@ const zahlFmt = n => n.toLocaleString("de-DE");
 const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
 const KEY = "ortsbuch-werkstatt-elsdorf";
 let D = null, filter = "Alle", ansicht = "kiste", offen = {};
-let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), paket: "", texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
+let st = {buch: [], spaeter: [], reihe: THEMEN.slice(), poster: false, texte: {}, fundtexte: {}, untertitel: "Mein Ortsbuch", widmung: "Für alle, die hier zu Hause sind.", chat: [], api: []};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 const sichern = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 
-const PAKETE = [
-  {id: "buch", name: "Ortsbuch", teile: ["Druckfertiges PDF in deinem Format", "Alle Seiten aus deiner Auswahl", "Quellenseite mit allen Lizenzen"]},
-  {id: "poster", name: "Ortsbuch + Poster", teile: ["Alles aus dem Ortsbuch", "Zeitreise-Poster A2 mit deinen Karten", "Druckfertig für jede Druckerei"]},
-  {id: "geschenk", name: "Geschenkpaket", teile: ["Ortsbuch und Poster", "Einband für ein Hohlbuch", "Persönliche Widmung auf Seite 2"]}
-];
+// Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
+const PREIS = {buch: 9.90, buchSpaeter: 14.90, poster: 4.90};
+const euro = x => x.toFixed(2).replace(".", ",") + " €";
 const EPOCHE = {tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", dop: "Heute"};
 
 function verlaufSvg(reihe) {
@@ -734,7 +734,7 @@ const WERKZEUGE = [
   {name: "thema_verschieben", description: "Verschiebt ein Thema im Buch an eine Position (0 = direkt nach der Widmung).",
    inputSchema: {type: "object", properties: {thema: {type: "string"}, position: {type: "integer"}}, required: ["thema", "position"]},
    execute: ({thema, position}) => { if (!st.reihe.includes(thema)) throw new Error("Unbekanntes Thema"); const aktiv = st.reihe.filter(x => D.funde.some(f => f.thema === x && st.buch.includes(f.id)) && x !== thema); aktiv.splice(Math.max(0, Math.min(position, aktiv.length)), 0, thema); st.reihe = [...aktiv, ...st.reihe.filter(x => !aktiv.includes(x))]; alles(); return "ok"; }},
-  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Paket, Kasse).",
+  {name: "ansicht_wechseln", description: "Wechselt die Ansicht: kiste (Buch gestalten: Funde stöbern, Buch auf dem Tisch), bestellen (Zusammenfassung, Preis, Kasse).",
    inputSchema: {type: "object", properties: {ansicht: {type: "string", enum: ["kiste", "bestellen"]}}, required: ["ansicht"]},
    execute: ({ansicht: a}) => { geh(a); return "ok"; }}
 ];
@@ -985,11 +985,13 @@ function zeigeBestellen() {
 <h2>Kapitel</h2><ol class="be-kap">${kap}</ol>` : `<p class="leer">Dein Buch ist noch leer. Geh zurück zum Gestalten und leg Funde hinein.</p>`;
   const offen = seiten.filter(x => x.funde && x.funde.some(offenerText));
   $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : "";
-  $("pakete").innerHTML = PAKETE.map(p => `<button class="paket${st.paket === p.id ? " an" : ""}" data-paket="${p.id}"><h3>${esc(p.name)}</h3><ul>${p.teile.map(x => `<li>${esc(x)}</li>`).join("")}</ul><span class="preis">${st.paket === p.id ? "Ausgewählt" : "Preis folgt"}</span></button>`).join("");
-  const p = PAKETE.find(x => x.id === st.paket);
-  $("be-kasse").disabled = !n || !p || offen.length > 0;
+  const summe = PREIS.buch + (st.poster ? PREIS.poster : 0);
+  $("pakete").innerHTML = `<div class="paket an"><h3>Dein Ortsbuch als PDF</h3><ul><li>Druckfertiges PDF in deinem Format, mit 3 mm Beschnitt</li><li>Alle Seiten aus deiner Auswahl, Bilder in Druckqualität</li><li>Quellenliste mit Urheber und Lizenz zu jedem Bild und Text</li></ul><span class="preis">${euro(PREIS.buch)} · Einführungspreis, danach ${euro(PREIS.buchSpaeter)}</span></div>
+<label class="paket be-extra"><span><input type="checkbox" id="be-poster"${st.poster ? " checked" : ""}> <b>Dazu: Poster-PDF der Karte</b><br><small>Deine Karten durch die Zeit auf einem Blatt, druckfertig</small></span><span class="preis">+ ${euro(PREIS.poster)}</span></label>
+<p class="be-summe">Gesamt: <b>${euro(summe)}</b></p>`;
+  $("be-kasse").disabled = !n || offen.length > 0;
   if ($("be-kasse").disabled) $("be-fertig").hidden = true;
-  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : !p ? "Wähl ein Paket, dann geht es zur Kasse." : `Gewählt: ${p.name}. Prototyp: Die Kasse kommt mit dem Shop, Preise stehen noch nicht fest.`;
+  $("paket-wahl").textContent = !n ? "" : offen.length ? "Zur Kasse geht es, sobald alle Seiten eigene Texte haben." : `Prototyp: Die Kasse kommt mit dem Shop.${st.poster ? " Das Poster-PDF kommt ebenfalls mit dem Shop." : ""}`;
 }
 
 // Inhaltsverzeichnis im Atelier: Kapitel aufschlagen, verschieben, herausnehmen
@@ -1081,7 +1083,6 @@ document.addEventListener("click", e => {
   if (b.id === "at-vor") { tischBlaettern(1); return; }
   if (b.id === "at-zurueck") { tischBlaettern(-1); return; }
   if (b.id === "chat-neu") { st.chat = []; st.api = []; sichern(); zeigeChat(); return; }
-  if (b.dataset.paket) { st.paket = st.paket === b.dataset.paket ? "" : b.dataset.paket; alles(); return; }
   if (b.dataset.ansicht) { geh(b.dataset.ansicht); return; }
   if (b.id === "weiter") { geh("bestellen"); return; }
   if (b.id === "zurueck") { geh("kiste"); return; }
@@ -1092,6 +1093,7 @@ document.addEventListener("change", e => {
   const id = e.target.id;
   if (id === "bu-format" || id === "be-format") { st.format = e.target.value; formatSetzen(); }
   else if (id === "bu-bindung" || id === "be-bindung") st.bindung = e.target.value;
+  else if (id === "be-poster") st.poster = e.target.checked;
   else return;
   alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
 });
