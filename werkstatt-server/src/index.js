@@ -1,5 +1,6 @@
 import { codePruefen } from "./zugang.js";
 import { holen, umschreiben } from "./recherche.js";
+import { sonderseiten } from "./sonderseiten.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
 // Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
@@ -83,11 +84,17 @@ export default {
 
     // Live-Recherche: Datenabfragen an feste offene Quellen und KuLaDig-Texte neu formulieren
     const ip0 = request.headers.get("CF-Connecting-IP") || "unbekannt";
-    if (daten.holen !== undefined || daten.umschreiben !== undefined) {
+    if (daten.holen !== undefined || daten.umschreiben !== undefined || daten.sonderseiten !== undefined) {
       if (env.RECHERCHE && !(await env.RECHERCHE.limit({ key: "r:" + ip0 })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
       if (daten.holen !== undefined) {
         const r = await holen(daten.holen, env);
         return new Response(r.text, { status: r.status, headers: { ...kopf, "Content-Type": r.typ || "text/plain; charset=utf-8" } });
+      }
+      if (daten.sonderseiten !== undefined) {
+        try {
+          const r = await sonderseiten(daten.sonderseiten, env, new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), MODELL);
+          return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+        } catch { return fehler(502, "Sonderseiten konnten gerade nicht erstellt werden.", kopf); }
       }
       try {
         const r = await umschreiben(daten.umschreiben, env, new Anthropic({ apiKey: env.ANTHROPIC_API_KEY }), MODELL);
