@@ -23,14 +23,14 @@ simple = { limit = 150, period = 60 }
 
 # Optional: Zwischenspeicher je Ort. Erst eintragen, wenn Max den KV-Speicher angelegt hat
 # (Cloudflare → Storage & Databases → KV → Create, Name "ortsbuch-funde"), dann die id hier:
-# [[kv_namespaces]]
-# binding = "FUNDE"
-# id = "<id aus dem Dashboard>"
+[[kv_namespaces]]
+binding = "FUNDE"
+id = "68364a898708402382e1a19c20d83c44"
 
 # Kasse (Shop): Bestellungen. Pflicht, damit die Kasse aufgeht (Cloudflare → Storage & Databases → KV → Create,
 # Name "ortsbuch-bestellungen"), dann die id eintragen und einkommentieren:
-# [[kv_namespaces]]
-# binding = "BESTELLUNGEN"
-# id = "<id aus dem Dashboard>"
+[[kv_namespaces]]
+binding = "BESTELLUNGEN"
+id = "63eb3a442ade40cbbf61c44e368ab03d"
 #
 # Preise in Cent (Standard: 990 und 490). Später auf 1490 stellen: Variable PREIS_BUCH_CENT im Dashboard setzen.
