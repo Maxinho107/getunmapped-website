@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elsdorf in 200 Jahren – Zeitreise durch die Karte | Unmapped Ortsbuch</title>
+<meta name="description" content="Scrolle durch 200 Jahre Elsdorf: von der Tranchot-Karte um 1810 über die Preußische Uraufnahme bis zum Luftbild von heute. Dein Ort kann das auch, als Buch.">
+<meta property="og:title" content="Elsdorf in 200 Jahren – Zeitreise durch die Karte">
+<meta property="og:description" content="Ein Ausschnitt, sechs Zeiten: vom Tranchot-Blatt um 1810 bis zum Luftbild von heute.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://getunmapped.de/ortsbuch/zeitreise/">
+<meta property="og:image" content="https://getunmapped.de/ortsbuch/img/vorher-nachher.jpg">
+<meta name="theme-color" content="#162427">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../../img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../style.css">
+<style>
+  /* Scroll-Zeitreise: links die Texte, rechts die Karte bleibt stehen und blendet über.
+     Die Technik (sticky-Bühne + Deckkraft nach Scrollstand) ist eigener Code, keine Vorlage. */
+  :root { --kopf: 76px; }
+  .zr-intro { padding: 56px 0 40px; }
+  .zr-intro .wrap { max-width: 820px; }
+  .zr-kicker { color: var(--gold); font-weight: 600; font-size: 14px; letter-spacing: .12em; text-transform: uppercase; margin: 0 0 12px; }
+  .zr-intro h1 { margin: 0 0 18px; }
+  .zr-intro p { color: var(--muted); max-width: 36em; margin: 0 0 8px; }
+  .zr-runter { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; color: var(--paper); font-weight: 500; text-decoration: none; }
+  .zr-runter span { display: inline-block; animation: zr-hup 1.8s ease-in-out infinite; }
+  @keyframes zr-hup { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
+
+  .zr-spur { position: relative; }
+  .zr-raster { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 0 24px; }
+  .zr-buehne { grid-column: 2; grid-row: 1; position: sticky; top: var(--kopf); height: calc(100vh - var(--kopf)); height: calc(100svh - var(--kopf)); display: flex; align-items: center; justify-content: center; }
+  .zr-rahmen { position: relative; width: min(100%, calc(100svh - var(--kopf) - 40px)); aspect-ratio: 1; border-radius: 6px; overflow: hidden; background: var(--night-2); box-shadow: 0 0 0 1.5px var(--line), 0 24px 60px rgba(0,0,0,.45); }
+  .zr-karten { position: absolute; inset: 0; transform: scale(1.05); transform-origin: 50% 50%; will-change: transform; }
+  .zr-karten img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; will-change: opacity; }
+  .zr-karten img:first-child { opacity: 1; }
+  .zr-jahr { position: absolute; left: 14px; bottom: 52px; font-weight: 600; font-size: clamp(30px, 4.4vw, 54px); line-height: 1; letter-spacing: -.01em; color: var(--paper); text-shadow: 0 2px 14px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.6); pointer-events: none; }
+  .zr-jahr small { display: block; font-size: 13px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; margin-top: 6px; color: var(--paper); }
+  .zr-leiste { position: absolute; left: 14px; right: 14px; bottom: 16px; height: 14px; display: flex; align-items: center; }
+  .zr-leiste::before { content: ""; position: absolute; left: 0; right: 0; height: 2px; background: rgba(245,240,229,.35); border-radius: 2px; }
+  .zr-fuell { position: absolute; left: 0; height: 2px; background: var(--gold); border-radius: 2px; width: 0; }
+  .zr-punkt { position: absolute; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: rgba(245,240,229,.55); box-shadow: 0 0 0 2px rgba(22,36,39,.55); }
+  .zr-punkt.an { background: var(--gold); }
+  .zr-quelle { position: absolute; right: 10px; top: 8px; font-size: 11px; color: var(--paper); text-shadow: 0 1px 6px rgba(0,0,0,.85); opacity: .85; pointer-events: none; }
+
+  .zr-schritte { grid-column: 1; grid-row: 1; }
+  .zr-schritt { min-height: 100vh; min-height: 100svh; display: flex; align-items: center; }
+  .zr-karte { background: var(--night-2); border-radius: 12px; padding: 28px 28px 26px; box-shadow: 0 0 0 1.5px var(--line); opacity: .28; transform: translateY(8px); transition: opacity .35s, transform .35s; }
+  .zr-schritt.aktiv .zr-karte { opacity: 1; transform: none; }
+  .zr-zeit { color: var(--gold); font-weight: 600; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 8px; }
+  .zr-karte h2 { font-size: clamp(24px, 2.6vw, 32px); line-height: 1.15; margin: 0 0 12px; }
+  .zr-karte p { margin: 0; color: var(--muted); font-size: 17px; }
+  .zr-karte p + p { margin-top: 10px; }
+  .zr-karte .zr-merke { color: var(--paper); font-size: 15px; border-left: 3px solid var(--gold); padding-left: 12px; }
+
+  .zr-schluss { padding: 72px 0 96px; text-align: center; border-top: 1px solid var(--night-2); }
+  .zr-schluss h2 { font-size: clamp(28px, 4vw, 42px); margin: 0 0 14px; }
+  .zr-schluss p { color: var(--muted); max-width: 34em; margin: 0 auto 28px; }
+  .zr-schluss .actions { justify-content: center; }
+  .zr-credit { font-size: 14px; color: var(--muted); margin-top: 28px; }
+
+  @media (max-width: 820px) {
+    .zr-raster { display: block; padding: 0; }
+    .zr-buehne { position: sticky; top: var(--kopf); height: 46svh; height: 46vh; z-index: 2; padding: 0; background: var(--night); border-bottom: 1px solid var(--line); }
+    .zr-rahmen { width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; box-shadow: none; }
+    .zr-jahr { font-size: 30px; bottom: 46px; }
+    .zr-jahr small { font-size: 11px; }
+    .zr-schritte { padding: 0 16px; }
+    .zr-schritt { min-height: calc(54svh); align-items: center; padding: 18px 0; }
+    .zr-karte { padding: 20px; }
+    .zr-karte p { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .zr-runter span { animation: none; }
+    .zr-karte { transition: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><a class="logo" href="../../"><img src="../../img/unmapped_logo_on_dark.svg" alt="Unmapped – Startseite" width="80" height="56"></a><button type="button" class="menu-knopf" aria-expanded="false" aria-controls="hauptnav"><span></span>Menü</button><nav id="hauptnav" class="hauptnav" aria-label="Hauptnavigation"><a href="../../heimat/">Heimat-Karte</a><a href="../" aria-current="page">Ortsbuch</a><a href="../../#app">Die App</a><a href="../../#videos">Videos</a><a href="../../#warteliste">Warteliste</a></nav></div></header>
+
+<main>
+  <section class="zr-intro">
+    <div class="wrap">
+      <p class="zr-kicker">Ortsbuch · Zeitreise Elsdorf</p>
+      <h1>Ein Ausschnitt. Sechs Zeiten.</h1>
+      <p>Wir bleiben an derselben Stelle und scrollen durch 200 Jahre: von der Tranchot-Karte um 1810 bis zum Luftbild von heute. Genau so zeigt dein Ortsbuch deinen Ort.</p>
+      <a class="zr-runter" href="#reise">Los geht es <span aria-hidden="true">↓</span></a>
+    </div>
+  </section>
+
+  <section class="zr-spur" id="reise" aria-label="Zeitreise durch die Karte von Elsdorf">
+    <div class="zr-raster">
+      <div class="zr-buehne">
+        <div class="zr-rahmen" id="zr-rahmen">
+          <div class="zr-karten" id="zr-karten">
+            <img src="../werkstatt/img/tranchot.jpg" alt="Elsdorf und Umgebung auf der Tranchot-Karte um 1810" width="640" height="640">
+            <img src="../werkstatt/img/uraufnahme.jpg" alt="Derselbe Ausschnitt auf der Preußischen Uraufnahme um 1840" width="640" height="640" loading="eager">
+            <img src="../werkstatt/img/neuaufnahme.jpg" alt="Derselbe Ausschnitt auf der Preußischen Neuaufnahme um 1900" width="640" height="640" loading="eager">
+            <img src="../werkstatt/img/hist_dop-1970.jpg" alt="Derselbe Ausschnitt als Luftbild von 1970" width="640" height="640" loading="eager">
+            <img src="../werkstatt/img/hist_dop-1998.jpg" alt="Derselbe Ausschnitt als Luftbild von 1998" width="640" height="640" loading="eager">
+            <img src="../werkstatt/img/dop.jpg" alt="Derselbe Ausschnitt als aktuelles Luftbild mit dem Tagebau Hambach im Südwesten" width="640" height="640" loading="eager">
+          </div>
+          <div class="zr-jahr" id="zr-jahr" aria-hidden="true">um 1810<small>Tranchot-Karte</small></div>
+          <div class="zr-leiste" id="zr-leiste" aria-hidden="true"><div class="zr-fuell" id="zr-fuell"></div></div>
+          <div class="zr-quelle" aria-hidden="true">Geobasis NRW · dl-de/zero-2-0</div>
+        </div>
+      </div>
+
+      <div class="zr-schritte" id="zr-schritte">
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">um 1810 · Tranchot-Karte</p>
+            <h2>Elsdorf ist ein Dorf unter vielen.</h2>
+            <p>Angelsdorf, Giesendorf und Berrendorf liegen eng beieinander. Im Süden dehnt sich die Elsdorfer Heide, dahinter beginnt der Busch. Die Karte wurde ab 1801 unter französischer Verwaltung aufgenommen und ist die älteste, die jedes Dorf einzeln zeigt.</p>
+          </div>
+        </article>
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">um 1840 · Preußische Uraufnahme</p>
+            <h2>Die Preußen zeichnen neu.</h2>
+            <p>Gut dreißig Jahre später messen sie das Land noch einmal. Die Dörfer sind grün angelegt, Wege und Waldstücke sind genauer eingetragen. Die Heide im Süden gibt es noch.</p>
+          </div>
+        </article>
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">um 1900 · Neuaufnahme</p>
+            <h2>Jetzt kommt die Bahn.</h2>
+            <p>Die Karte ist schwarz-weiß geworden, genau und dicht. Bahnlinien kreuzen das Land, und Elsdorf ist deutlich dichter bebaut als zwei Generationen zuvor.</p>
+          </div>
+        </article>
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">1970 · Luftbild</p>
+            <h2>Zum ersten Mal von oben.</h2>
+            <p>Jedes Feld hat sein eigenes Grau. Von der Ortsmitte strahlen die Straßen wie ein Stern in die Landschaft.</p>
+            <p class="zr-merke">Im Ortsbuch kannst du jedes Jahr wählen, für das es ein Luftbild gibt.</p>
+          </div>
+        </article>
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">1998 · Luftbild</p>
+            <h2>Farbe, und viel mehr Häuser.</h2>
+            <p>Die Siedlungen sind gewachsen und fast zusammengewachsen. Im Südwesten, unten links, steht noch dunkler Wald.</p>
+          </div>
+        </article>
+        <article class="zr-schritt">
+          <div class="zr-karte">
+            <p class="zr-zeit">Heute · Luftbild</p>
+            <h2>Wo der Wald war, liegt die Grube.</h2>
+            <p>Genau dort, wo 1998 noch Wald und Felder lagen, sieht man heute die Terrassen des Tagebaus Hambach. Dieselbe Stelle, 200 Jahre, und eine Landschaft, die man auf keiner einzelnen Karte erkennt.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="zr-schluss">
+    <div class="wrap">
+      <p class="zr-kicker">Dein Ort</p>
+      <h2>Das hier kann dein Ort auch.</h2>
+      <p>Suche deinen Ort, wähle Karten, Luftbilder und Geschichten aus und gestalte daraus dein eigenes Buch. Am Ende bekommst du ein druckfertiges PDF.</p>
+      <div class="actions">
+        <a class="btn" href="../werkstatt/">Meinen Ort suchen</a>
+        <a class="btn ghost" href="../werkstatt/?ort=elsdorf">Elsdorf als Buch ansehen</a>
+      </div>
+      <p class="zr-credit">Karten und Luftbilder: Geobasis NRW, dl-de/zero-2-0 (<a href="https://www.govdata.de/dl-de/zero-2-0">Lizenz</a>).</p>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><span>© 2026 Unmapped</span><nav><a href="../../heimat/">Heimat-Karte</a><a href="https://www.youtube.com/@Getunmapped">YouTube</a><a href="https://www.instagram.com/getunmapped/">Instagram</a><a href="../../impressum.html">Impressum</a><a href="../../datenschutz.html">Datenschutz</a></nav></div></footer>
+
+<script src="../../nav.js"></script>
+<script>
+(function () {
+  var karten = Array.prototype.slice.call(document.querySelectorAll("#zr-karten img"));
+  var schritte = Array.prototype.slice.call(document.querySelectorAll(".zr-schritt"));
+  var jahrEl = document.getElementById("zr-jahr");
+  var leiste = document.getElementById("zr-leiste");
+  var fuell = document.getElementById("zr-fuell");
+  var kartenBox = document.getElementById("zr-karten");
+  var buehne = document.querySelector(".zr-buehne");
+  var kopf = document.querySelector("header.top");
+  var n = schritte.length;
+  var beschriftung = [
+    ["um 1810", "Tranchot-Karte"], ["um 1840", "Preußische Uraufnahme"], ["um 1900", "Neuaufnahme"],
+    ["1970", "Luftbild"], ["1998", "Luftbild"], ["heute", "Luftbild"]
+  ];
+  var ruhig = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var punkte = beschriftung.map(function (_, i) {
+    var p = document.createElement("span");
+    p.className = "zr-punkt";
+    p.style.left = (i / (n - 1) * 100) + "%";
+    leiste.appendChild(p);
+    return p;
+  });
+
+  function glatt(x) { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); }
+
+  var aktuell = -1, wartet = false;
+
+  function messen() {
+    document.documentElement.style.setProperty("--kopf", kopf.offsetHeight + "px");
+    var b = buehne.getBoundingClientRect();
+    var vh = window.innerHeight;
+    // Fokuslinie: Mitte der Bühne (Desktop) oder Mitte unter der Bühne (Handy)
+    var handy = window.matchMedia("(max-width: 820px)").matches;
+    var fokus = handy ? b.bottom + (vh - b.bottom) / 2 : b.top + b.height / 2;
+    var d = schritte.map(function (s) { var r = s.getBoundingClientRect(); return r.top + r.height / 2 - fokus; });
+    var t = 0;
+    if (d[0] > 0) t = 0;
+    else if (d[n - 1] <= 0) t = n - 1;
+    else for (var i = 0; i < n - 1; i++) {
+      if (d[i] <= 0 && d[i + 1] > 0) { t = i + (-d[i]) / (d[i + 1] - d[i]); break; }
+    }
+    zeigen(t);
+  }
+
+  function zeigen(t) {
+    karten.forEach(function (img, i) {
+      var o = 1;
+      if (i > 0) o = ruhig ? (t >= i - 0.5 ? 1 : 0) : glatt((t - (i - 0.75)) / 0.5);
+      img.style.opacity = o;
+    });
+    kartenBox.style.transform = "scale(" + (ruhig ? 1.05 : 1.05 + 0.07 * (t / (n - 1))) + ")";
+    fuell.style.width = (t / (n - 1) * 100) + "%";
+    var nah = Math.min(n - 1, Math.max(0, Math.round(t)));
+    punkte.forEach(function (p, i) { p.classList.toggle("an", i <= t + 0.01); });
+    if (nah !== aktuell) {
+      aktuell = nah;
+      jahrEl.firstChild.nodeValue = beschriftung[nah][0];
+      jahrEl.querySelector("small").textContent = beschriftung[nah][1];
+      schritte.forEach(function (s, i) { s.classList.toggle("aktiv", i === nah); });
+    }
+  }
+
+  function planen() { if (!wartet) { wartet = true; requestAnimationFrame(function () { wartet = false; messen(); }); } }
+  window.addEventListener("scroll", planen, { passive: true });
+  window.addEventListener("resize", planen);
+  window.addEventListener("load", planen);
+  messen();
+  window.__zeitreise = { zeigen: zeigen, messen: messen };
+})();
+</script>
+</body>
+</html>
