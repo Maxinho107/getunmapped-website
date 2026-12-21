@@ -1173,6 +1173,9 @@ function zeigeBestellen() {
   const offen = seiten.filter(x => x.funde && x.funde.some(offenerText));
   $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : "";
   const summe = PREIS.buch + (st.poster ? PREIS.poster : 0);
+  if (BEZAHLT) {
+    $("pakete").innerHTML = `<div class="paket an"><h3>Bezahlt: Dein Ortsbuch als PDF</h3><ul><li>Druckfertiges PDF in deinem Format, mit 3 mm Beschnitt</li><li>Alle Seiten aus deiner Auswahl, Bilder in Druckqualität</li><li>Quellenliste mit Urheber und Lizenz zu jedem Bild und Text</li>${st.poster ? "<li>Poster-PDF der Karte (A2)</li>" : ""}</ul></div>`;
+  } else
   $("pakete").innerHTML = `<div class="paket an"><h3>Dein Ortsbuch als PDF</h3><ul><li>Druckfertiges PDF in deinem Format, mit 3 mm Beschnitt</li><li>Alle Seiten aus deiner Auswahl, Bilder in Druckqualität</li><li>Quellenliste mit Urheber und Lizenz zu jedem Bild und Text</li></ul><span class="preis">${euro(PREIS.buch)} · Einführungspreis, danach ${euro(PREIS.buchSpaeter)}</span></div>
 <label class="paket be-extra"><span><input type="checkbox" id="be-poster"${st.poster ? " checked" : ""}> <b>Dazu: Poster-PDF der Karte</b><br><small>Deine Karten durch die Zeit auf einem Blatt, druckfertig</small></span><span class="preis">+ ${euro(PREIS.poster)}</span></label>
 <p class="be-summe">Gesamt: <b>${euro(summe)}</b></p>`;
