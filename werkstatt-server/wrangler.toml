@@ -21,6 +21,17 @@ name = "RECHERCHE"
 namespace_id = "1002"
 simple = { limit = 150, period = 60 }
 
+# Kartenausschnitte aus Bayern (eine Ortssuche braucht 3, der Druck noch einmal 3)
+[[ratelimits]]
+name = "KARTEN"
+namespace_id = "1003"
+simple = { limit = 40, period = 60 }
+
+# Cloudflare Images: schneidet Kartenausschnitte aus den Blättern der Bayerischen Vermessungsverwaltung (src/karte.js).
+# Im kostenlosen Tarif 5.000 Umwandlungen im Monat. Danach fehlen nur neue Bayern-Karten, Kosten entstehen nicht.
+[images]
+binding = "IMAGES"
+
 # Optional: Zwischenspeicher je Ort. Erst eintragen, wenn Max den KV-Speicher angelegt hat
 # (Cloudflare → Storage & Databases → KV → Create, Name "ortsbuch-funde"), dann die id hier:
 [[kv_namespaces]]

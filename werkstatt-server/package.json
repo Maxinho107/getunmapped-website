@@ -6,7 +6,7 @@
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
     "browser": "esbuild werkzeug/browser-stream.mjs --bundle --format=esm --minify --platform=browser --outfile=../ortsbuch/werkstatt/claude-stream.js",
-    "test": "node --test test/kasse.test.mjs"
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0"

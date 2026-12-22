@@ -1,6 +1,7 @@
 import { codePruefen } from "./zugang.js";
 import { holen, umschreiben } from "./recherche.js";
 import { sonderseiten } from "./sonderseiten.js";
+import { karte } from "./karte.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
@@ -71,6 +72,18 @@ function verlaufOk(nachrichten) {
   return nachrichten.every((n) => n && (n.role === "user" || n.role === "assistant") && (typeof n.content === "string" || Array.isArray(n.content)));
 }
 
+// Kartenausschnitt als Bild (<img> schickt kein Origin, deshalb zählt hier auch der Referer)
+async function kartenbild(request, env, herkunft) {
+  const bildKopf = { "Access-Control-Allow-Origin": "*" };
+  const seite = herkunft || (request.headers.get("Referer") || "").split("/").slice(0, 3).join("/");
+  if (!(env.ERLAUBTE_SEITEN || "").split(",").some((s) => s.trim() === seite)) return fehler(403, "Diese Seite darf die Karten nicht benutzen.", bildKopf);
+  const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
+  if (env.KARTEN && !(await env.KARTEN.limit({ key: "b:" + ip })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", bildKopf);
+  const r = await karte(new URL(request.url), env);
+  if (r.status !== 200) return fehler(r.status, r.text, bildKopf);
+  return new Response(r.bild, { headers: { ...bildKopf, "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=2592000" } });
+}
+
 export default {
   async fetch(request, env) {
     // Stripe-Webhook: kommt ohne Origin und wird über die Signatur geprüft
@@ -79,6 +92,7 @@ export default {
     const herkunft = request.headers.get("Origin") || "";
     const kopf = kopfzeilen(env, herkunft);
     if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
+    if (request.method === "GET" && new URL(request.url).pathname.startsWith("/karte/")) return kartenbild(request, env, herkunft);
     if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
 

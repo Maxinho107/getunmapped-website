@@ -472,12 +472,12 @@ body.am-tisch.bestellen-an{}
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const zahlFmt = n => n.toLocaleString("de-DE");
-const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Geschichte des Ortes","Der Ort im Überblick","Alte Fotografien","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
+const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zeittafel","Geschichte des Ortes","Der Ort im Überblick","Alte Ansichten","Alte Fotografien","Kirchen und Kapellen","Burgen, Höfe und Häuser","Ortsteile und Ortsbild","Straßennamen und ihre Herkunft","Kuriositäten","Menschen aus dem Ort","Tagebau und Landschaft","Was der Tagebau nahm","Bahn und Straßen","Wirtschaft und Arbeit","Gräber und Erinnerung","Weitere Funde"];
 // Ort aus der Adresse (?ort=monschau), Elsdorf ist der Standard. Jeder Ort hat seinen eigenen Speicher.
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 4; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 5; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -1187,7 +1187,7 @@ function posterHtml() {
   const liste = gezeigt.map(k => [k, ...(POSTER_NAMEN[k] || (epocheVon(k) ? [epocheVon(k), D.karten[k].titel] : [k.split(":")[1], "Luftbild"]))]);
   const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
   return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
-<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf ${gleich ? `denselben Ausschnitt von ${String((D.breiteM || 4400) / 1000).replace(".", ",")} Kilometern` : "denselben Ort"}: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf ${gleich ? `denselben Ausschnitt von ${((D.breiteM || 4400) / 1000).toFixed(1).replace(".", ",")} Kilometern` : "denselben Ort"}: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
 async function posterPdf(knopf) {
   const d = $("druck");
@@ -1385,7 +1385,7 @@ function ortsSuche() {
   liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
   feld.focus();
 }
-const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Farbansichten um 1895 (Library of Congress)", "Denkmallisten der Länder", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Farbansichten um 1895 (Library of Congress)", "Ortsansichten von Michael Wening", "Denkmallisten der Länder", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
 async function liveSammeln() {
   const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
   if (!eintrag) throw new Error("unbekannt");
