@@ -35,6 +35,16 @@ Die Werkstatt startet mit einer Ortssuche. Für Orte ohne vorbereitete Daten sam
 mets.xml des Landesarchivs), `{umschreiben: [...]}` lässt KuLaDig-Texte von Claude neu formulieren.
 Begrenzung: 150 Abfragen pro Minute und IP (`RECHERCHE`).
 
+### Alte Karten Bayerns
+
+`GET /karte/by/<0|1|2>?lat=&lon=&m=&px=` liefert einen Ausschnitt der Topographischen Karte 1:25.000 aus drei Zeiten
+(älteste Ausgabe, um 1970, um 1992). Das Amt bietet die Blätter nur als PDF an. `src/karte.js` holt daraus das Bild,
+schneidet es mit Cloudflare Images zu (Binding `IMAGES`) und setzt es über Blattgrenzen zusammen. Kein eigener Speicher nötig.
+
+- Kostenloser Tarif: 5.000 Umwandlungen im Monat. Vorschauen liegen im KV, jeder Ort zählt also nur einmal.
+  Ist die Grenze erreicht, fehlen neue Bayern-Karten bis zum Monatsende, es entstehen keine Kosten.
+- Blattliste neu bauen: `python3 werkzeug/karten_by_bauen.py /tmp/by.jsonl`, Ortsansichten von Wening: `python3 werkzeug/wening_bauen.py`.
+
 Optional, aber empfohlen: ein KV-Speicher als Zwischenspeicher, damit jeder Ort nur einmal gesammelt
 und jeder Text nur einmal neu formuliert wird.
 1. Cloudflare-Dashboard → Storage & Databases → KV → Create, Name `ortsbuch-funde`.

@@ -52,6 +52,7 @@ const Recherche = (() => {
   const LGB_WMS = "https://isk.geobasis-bb.de/mapproxy/", LGL_WMS = "https://owsproxy.lgl-bw.de/owsproxy/ows/", BE_WMS = "https://gdi.berlin.de/services/wms/";
   const jahrJetzt = new Date().getFullYear(), BY = "dl-de/by-2-0", ZERO = "dl-de/zero-2-0";
   const luftbildHeute = (basis, ebene, credit, lizenz) => ({basis, ebene, format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", credit, lizenz});
+  const BVV = "Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de";
   const NEU = {
     bb: {
       messtisch: {basis: LGB_WMS + "dr25/service/wms", ebene: "dr25", format: "image/png", zeit: "1901–1945", titel: "Messtischblatt", credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz, dl-de/by-2-0", lizenz: BY},
@@ -71,7 +72,7 @@ const Recherche = (() => {
       gemarkung: {basis: LGL_WMS + "WMS_LGL-BW_HIST_GMKUeBad_10_K", ebene: "RDS.LY_HISTGEM_COL", format: "image/png", zeit: "um 1900", titel: "Badischer Gemarkungsplan 1:10.000", breiteM: 3000, mind: 0.7, credit: LGL, lizenz: BY},
       dop: luftbildHeute(LGL_WMS + "WMS_LGL-BW_ATKIS_DOP_20_C", "IMAGES_DOP_20_RGB", LGL, BY),
     },
-    by: {dop: luftbildHeute("https://geoservices.bayern.de/od/wms/dop/v1/dop20", "by_dop20c", "Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de", "CC BY 4.0")},
+    by: {dop: luftbildHeute("https://geoservices.bayern.de/od/wms/dop/v1/dop20", "by_dop20c", BVV, "CC BY 4.0")},
     ni: {dop: luftbildHeute("https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms", "ni_dop20", `LGLN (${jahrJetzt})`, "CC BY 4.0")},
     mv: {dop: luftbildHeute("https://www.geodaten-mv.de/dienste/adv_dop", "mv_dop", `© GeoBasis-DE/M-V ${jahrJetzt}`, "CC BY 4.0")},
     sl: {dop: luftbildHeute("https://geoportal.saarland.de/freewms/dop2023", "sl_dop20_rgb", `© GeoBasis DE/LVGL-SL (${jahrJetzt}), dl-de/by-2-0, www.lvgl.saarland.de`, BY)},
@@ -446,10 +447,56 @@ const Recherche = (() => {
         credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
     }
+    if (ort.land === "by") Object.assign(out, await blaetterBayern(ort).catch(e => { console.warn("Kartenblätter Bayern", e); return {}; }));
     Object.assign(out, await kartenforum(ort).catch(e => { console.warn("Kartenforum", e); return {}; }));
     // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
     const alter = k => k === "heute" ? 9999 : +(out[k].zeit.match(/\d{4}/) || [9998])[0];
     return Object.fromEntries(Object.keys(out).sort((x, y) => alter(x) - alter(y)).map(k => [k, out[k]]));
+  }
+
+  // --- Bayern: Ausgaben der Topographischen Karte 1:25.000 aus drei Zeiten ---
+  // Das Amt bietet die Blätter nur als PDF an. Unser Server schneidet den Ausschnitt heraus (werkstatt-server/src/karte.js),
+  // karten-by.json sagt, welches Blatt wo liegt und aus welchem Jahr es stammt: [West, Süd, Ost, Nord, Jahr, Jahr, Jahr]
+  async function blaetterBayern(ort) {
+    const blaetter = await fetch("karten-by.json").then(r => r.json()), wunschM = Math.min(7000, ort.breiteM), out = {};
+    const mLon = 111320 * Math.cos(ort.lat * Math.PI / 180), mLat = 110540;
+    // Welche Blätter einer Epoche liegen im Ausschnitt, und wie viel davon bedecken sie?
+    const blick = (i, lat, lon, breiteM) => {
+      const [w, s, o, n] = bbox(lon, lat, breiteM).split(",").map(Number);
+      const teile = blaetter.map(b => ({jahr: b[4 + i], anteil: Math.max(0, Math.min(o, b[2]) - Math.max(w, b[0])) * Math.max(0, Math.min(n, b[3]) - Math.max(s, b[1])) / ((o - w) * (n - s))})).filter(t => t.jahr && t.anteil > 0.002);
+      return {lat, lon, breiteM, teile, deckt: teile.reduce((summe, t) => summe + t.anteil, 0)};
+    };
+    // An der Landesgrenze endet das Kartenwerk: dann rückt der Ausschnitt ein Stück ins Land oder wird kleiner
+    const wege = [0, 0.1, 0.2, 0.3, 0.38], schritte = wege.flatMap(x => wege.flatMap(y => [[x, y], [-x, y], [x, -y], [-x, -y]])).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    const suchen = i => {
+      for (const klein of [1, 0.8, 0.6]) for (const [x, y] of schritte) {
+        const b = blick(i, ort.lat + y * wunschM * klein / mLat, ort.lon + x * wunschM * klein / mLon, Math.round(wunschM * klein));
+        if (b.deckt >= 0.985) return b;
+      }
+    };
+    await Promise.all([0, 1, 2].map(async i => {
+      const b = suchen(i); if (!b) return;
+      const {teile, breiteM} = b, verschoben = b.lat !== ort.lat || b.lon !== ort.lon;
+      const jahre = teile.map(t => t.jahr), von = Math.min(...jahre), bis = Math.max(...jahre), zeit = von === bis ? String(von) : `${von}–${bis}`;
+      const url = px => new URL(`/karte/by/${i}?` + new URLSearchParams({lat: b.lat.toFixed(4), lon: b.lon.toFixed(4), m: breiteM, px}), SERVER).href;
+      if (await abdeckung(url(VORSCHAU_PX)) < 0.5) return;
+      out["by_tk25_" + i] = {bild: url(VORSCHAU_PX), druck: url(DRUCK_PX), zeit, titel: "Topographische Karte 1:25.000", epoche: zeit, ...((verschoben || breiteM !== ort.breiteM) && {breiteM}),
+        text: `Die Topographische Karte 1:25.000 in ${von === bis ? `der Ausgabe von ${von}` : `Ausgaben von ${von} bis ${bis}, zusammengesetzt aus ${teile.length} Blättern`}. Sie zeigt Straßen, Häuser, Wald und Gewässer so, wie sie damals verzeichnet waren.`,
+        link: "https://geodaten.bayern.de/opengeodata/", credit: BVV, lizenz: "CC BY 4.0"};
+    }));
+    // Luftbild kurz nach 2000: Beflogen wird jedes Jahr nur ein Teil des Landes. Am besten ist ein Jahrgang, der den Ort
+    // ganz zeigt, sonst liegen alle vier übereinander (der älteste oben). Zusammen decken sie ganz Bayern ab.
+    const ebene = j => `by_dop_${j}_h`, jahre = [2003, 2004, 2005, 2006];
+    const bild = (ebenen, px) => "https://geoservices.bayern.de/od/wms/histdop/v1/histdop?" + new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: ebenen, STYLES: "", SRS: "EPSG:4326",
+      BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: "image/jpeg"});
+    const deckt = await Promise.all(jahre.map(j => abdeckung(bild(ebene(j), VORSCHAU_PX)))), ganz = jahre.find((j, i) => deckt[i] >= 0.97);
+    const ebenen = ganz ? ebene(ganz) : [...jahre].reverse().map(ebene).join(",");
+    if (ganz || await abdeckung(bild(ebenen, VORSCHAU_PX)) >= 0.9) {
+      const zeit = ganz ? String(ganz) : "2003–2006";
+      out.luftbild2003 = {bild: bild(ebenen, VORSCHAU_PX), druck: bild(ebenen, DRUCK_PX), zeit, titel: "Luftbild", epoche: zeit,
+        text: ganz ? `Senkrecht von oben aufgenommen im Jahr ${ganz}.` : "Senkrecht von oben aufgenommen bei Bildflügen zwischen 2003 und 2006.", credit: BVV, lizenz: "CC BY 4.0"};
+    }
+    return out;
   }
 
   // --- Virtuelles Kartenforum der SLUB Dresden: einzelne georeferenzierte Blätter aus ganz Deutschland ---
@@ -515,6 +562,20 @@ const Recherche = (() => {
       epoche: b.wann.replace(/^./, c => c.toUpperCase()), link: `https://wms.kartenforum.slub-dresden.de/map/${b.nr}`,
       text: `${b.name}${b.hand ? ", von Hand gezeichnet" : ""}. Das Blatt ${b.wann === b.jahr ? "ist auf das Jahr " + b.jahr + " datiert" : "entstand " + b.wann}${b.massstab ? ` und hat den Maßstab 1:${zahl(b.massstab)}` : ""}.`,
       credit: "SLUB Dresden / Deutsche Fotothek, Virtuelles Kartenforum", lizenz: "CC BY-SA 4.0"}]));
+  }
+
+  // --- Ortsansichten von Michael Wening (Ober- und Niederbayern), feste Liste je Ort (werkzeug/wening_bauen.py) ---
+  const WENING_BAND = {M: ["München", 1701], B: ["Burghausen", 1721], L: ["Landshut", 1723], S: ["Straubing", 1726]};
+  async function wening(ort) {
+    if (ort.land !== "by") return [];
+    const alle = await fetch("wening.json").then(r => r.json()), basis = "https://geodaten.bayern.de/odd/m/3/daten/historischekarten/wening/daten/";
+    return (alle[ort.slug] || []).map(([titel, blatt]) => {
+      const [amt, jahr] = WENING_BAND[blatt[0]];
+      return {typ: "foto", thema: "Alte Ansichten", etikett: "Kupferstich", titel, jahr: String(jahr),
+        text: `Kupferstich von Michael Wening, dem Hofkupferstecher des bayerischen Kurfürsten Max Emanuel. Wening bereiste ab 1696 Ober- und Niederbayern und zeichnete Orte, Schlösser und Klöster. Das Blatt gehört zum Band über das Rentamt ${amt}, erschienen ${jahr}.`,
+        bild: `${basis}vorschau/Wening_${blatt}.jpg`, druck: `${basis}Wening_${blatt}.jpg`, link: `${basis}Wening_${blatt}.jpg`, bildlink: `${basis}Wening_${blatt}.jpg`,
+        quelle: BVV, lizenz: "CC BY 4.0"};
+    });
   }
 
   // --- Farbansichten um 1895 (Photochrom-Drucke der Library of Congress), feste Liste je Ort ---
@@ -618,6 +679,7 @@ const Recherche = (() => {
     await schritt("Luftbilder im Landesarchiv", () => luftbilder(ort, melden));
     await schritt("Alte Fotografien (Deutsche Fotothek)", () => fotothek(ort));
     await schritt("Farbansichten um 1895 (Library of Congress)", () => farbansichten(ort));
+    await schritt("Ortsansichten von Michael Wening", () => wening(ort));
     await schritt("Denkmallisten der Länder", () => denkmaeler(ort));
     await schritt("Straßennamen und ihre Herkunft", () => strassennamen(ort));
     await schritt("Geschichte aus der Wikipedia", () => wikipedia(ort));
@@ -644,5 +706,5 @@ const Recherche = (() => {
       titelkarte: Object.keys(K).find(k => !/^(slub|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, farbansichten, denkmaeler, strassennamen, wikipedia}};
+  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
 })();
