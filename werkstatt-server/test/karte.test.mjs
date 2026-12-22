@@ -49,3 +49,13 @@ test("Ungültige Ausschnitte werden abgelehnt", async () => {
   for (const q of ["0?lat=52&lon=11&m=4000&px=640", "0?lat=48&lon=11&m=90000&px=640", "0?lat=48&lon=11&m=4000&px=5000", "7?lat=48&lon=11&m=4000&px=640", "0"])
     assert.equal((await karte(new URL("https://x.de/karte/by/" + q), { IMAGES: {} })).status, 400);
 });
+
+test("Karte: ganze Datei statt Teilstück und kurze Störung führen trotzdem zum Bild", async () => {
+  const antworten = [() => new Response("weg", { status: 503 }), () => new Response(new Uint8Array(200), { status: 200 })];
+  let n = 0;
+  globalThis.fetch = async () => (antworten[n++] || antworten[1])();
+  const griff = () => ({ transform() { return this; }, draw() { return this; }, output: async () => ({ response: () => new Response("bild") }) });
+  const r = await karte(new URL("https://x.de/karte/by/0?lat=48.1374&lon=11.5755&m=4400&px=2400"), { IMAGES: { input: griff } });
+  assert.equal(r.status, 200);
+  assert.ok(n >= 2);
+});

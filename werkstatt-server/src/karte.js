@@ -43,12 +43,21 @@ export function plan(blaetter, epoche, lat, lon, m, px) {
   return teile;
 }
 
+// Das JPEG aus der PDF-Datei. Liegt sie noch nicht im Cloudflare-Zwischenspeicher, kommt trotz Range-Anfrage
+// manchmal die ganze Datei (Status 200): dann hier zuschneiden. Kurze Störungen fängt ein zweiter Versuch ab.
+async function blattHolen(t) {
+  for (let versuch = 1; ; versuch++) {
+    const r = await fetch(PDF + t.datei, { headers: { Range: `bytes=${t.ab}-${t.ab + t.laenge - 1}` }, signal: AbortSignal.timeout(60000) }).catch((e) => ({ status: e.message }));
+    if (r.status === 206) return r.body;
+    if (r.status === 200) return new Response((await r.arrayBuffer()).slice(t.ab, t.ab + t.laenge)).body;
+    await r.body?.cancel();
+    if (versuch === 3) throw new Error("Blatt antwortet " + r.status);
+    await new Promise((f) => setTimeout(f, 400 * versuch));
+  }
+}
+
 async function bauen(env, teile, px) {
-  const bilder = await Promise.all(teile.map(async (t) => {
-    const r = await fetch(PDF + t.datei, { headers: { Range: `bytes=${t.ab}-${t.ab + t.laenge - 1}` }, signal: AbortSignal.timeout(60000) });
-    if (r.status !== 206) throw new Error("Blatt antwortet " + r.status);
-    return r.body;
-  }));
+  const bilder = await Promise.all(teile.map(blattHolen));
   let bild = env.IMAGES.input(new Response(base64(GROESSEN[px])).body);
   teile.forEach((t, i) => {
     const teil = env.IMAGES.input(bilder[i]).transform({ trim: t.aus }).transform({ width: t.nach.width, height: t.nach.height, fit: "squeeze" });
@@ -71,13 +80,13 @@ export async function karte(url, env) {
   const alt = merken ? await env.FUNDE.get(k, "arrayBuffer") : null;
   if (alt) return { status: 200, bild: alt };
   try {
-    const r = await bauen(env, teile, px);
+    const r = await bauen(env, teile, px).catch((e) => { console.warn("Karte, zweiter Versuch", k, e.message); return bauen(env, teile, px); });
     if (!merken) return { status: 200, bild: r.body };
     const bild = await r.arrayBuffer();
     await env.FUNDE.put(k, bild, { expirationTtl: HALTBAR }).catch(() => {});
     return { status: 200, bild };
   } catch (e) {
     console.warn("Karte", k, e.message);
-    return fehler(502, "Karte ist gerade nicht erreichbar");
+    return fehler(502, "Karte ist gerade nicht erreichbar: " + e.message);
   }
 }
