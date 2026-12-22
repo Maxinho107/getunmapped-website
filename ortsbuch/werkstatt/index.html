@@ -54,6 +54,8 @@ main{max-width:1240px;margin:auto;padding:0 18px}
 .ki .punkt{flex:none;width:36px;height:36px;border-radius:50%;background:var(--gold);color:#fff;display:grid;place-items:center;font:600 13px "Public Sans",Arial,sans-serif}
 .ki .blase{background:var(--karte);border:1px solid var(--linie);border-radius:4px 14px 14px 14px;padding:12px 14px;max-width:720px}
 .ki .blase p{margin:0 0 10px;font-size:17px}
+.suche{width:100%;box-sizing:border-box;font:16px "Public Sans",sans-serif;min-height:44px;padding:6px 12px;margin:0 0 8px;border-radius:8px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}
+.ki-form{display:flex;gap:6px;margin-top:10px}.ki-form input{flex:1;min-width:0;font:16px "Public Sans",sans-serif;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--linie);background:var(--karte);color:var(--ink)}.ki-form button{min-height:44px;padding:4px 14px}.ki-form .leise{background:none;border:0;text-decoration:underline;color:inherit}
 .vorschlaege{display:flex;flex-wrap:wrap;gap:8px}
 .vorschlaege button{background:none;color:var(--gold-tief);border-color:var(--gold);min-height:36px;padding:6px 12px;font-size:13px}
 .scroll{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:thin;position:sticky;top:0;background:var(--bg);z-index:5}
@@ -384,7 +386,8 @@ body.am-tisch.bestellen-an{}
   </div>
   <div class="at-kiste">
     <div class="at-kiste-kopf"><b>Fundkiste</b><span>Leg Funde in dein Buch</span></div>
-    <div class="ki"><div class="punkt">KI</div><div class="blase"><p id="ki-text"></p><div class="vorschlaege" id="ki-vor"></div></div></div>
+    <div class="ki"><div class="punkt">KI</div><div class="blase"><p id="ki-text"></p><div class="vorschlaege" id="ki-vor"></div><form class="ki-form" id="ki-form" hidden><input id="ki-eingabe" autocomplete="off" aria-label="Sag der KI, was sie tun soll" placeholder="Sag mir, was ich bauen soll, z. B. „Bau mir ein Buch mit allen alten Karten“"><button id="ki-los">Los</button><button type="button" class="leise" id="ki-gespraech" hidden>Gespräch</button></form></div></div>
+    <input type="search" id="suche" class="suche" placeholder="Suchen: Straße, Gebäude, Name, Jahr …" aria-label="Funde durchsuchen" autocomplete="off">
     <div class="scroll" id="chips" role="tablist" aria-label="Themen"></div>
     <div id="wand"></div>
   </div>
@@ -429,7 +432,6 @@ body.am-tisch.bestellen-an{}
   </div>
 </div>
 
-<button id="ki-knopf" class="ki-knopf" hidden aria-label="KI-Assistent öffnen">KI</button>
 
 <div id="chat" class="chat" hidden role="dialog" aria-label="KI-Assistent">
   <div class="chat-kopf"><b>Dein Gestaltungs-Assistent</b><span><button class="leise" id="chat-neu">Neu</button> <button class="leise" id="chat-zu" aria-label="Schließen">×</button></span></div>
@@ -552,10 +554,18 @@ function gruppen(liste) {
   return g;
 }
 
+let suche = "";
+const norm = t => String(t || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function zeigeKiste() {
   const g = gruppen(D.funde);
   const themen = THEMEN.filter(t => g[t]);
   $("chips").innerHTML = ["Alle", ...themen].map(t => `<button class="chip${filter === t ? " an" : ""}" role="tab" aria-selected="${filter === t}" data-chip="${esc(t)}">${esc(t)}<b>${t === "Alle" ? D.funde.length : g[t].length}</b></button>`).join("");
+  if (suche) {
+    const tr = suche.split(/\s+/).map(norm).filter(Boolean);
+    const tf = D.funde.filter(f => { const h = norm([f.titel, f.text, f.etikett, f.thema, f.jahr, f.quelle].join(" ")); return tr.every(w => h.includes(w)); });
+    $("wand").innerHTML = tf.length ? `<h2>Treffer<span>${tf.length}</span></h2><div class="wand">${tf.map(karte).join("")}</div>` : `<p class="leer">Nichts gefunden zu „${esc(suche)}“. Frag die KI oben, ob sie etwas dazu weiß.</p>`;
+    return;
+  }
   const zeigen = filter === "Alle" ? themen : [filter];
   $("wand").innerHTML = zeigen.map(t => `<h2>${esc(t)}<span>${g[t].length}</span></h2><div class="wand">${g[t].map(karte).join("")}</div>`).join("");
 }
@@ -575,7 +585,22 @@ function kiText() {
 function zeigeKi() {
   const [t, v] = kiText();
   $("ki-text").textContent = t;
-  $("ki-vor").innerHTML = v.map(x => `<button data-geh="${esc(x[1])}">${esc(x[0])}</button>`).join("") + `<button data-frag="">Mit der KI reden</button>`;
+  $("ki-vor").innerHTML = v.map(x => `<button data-geh="${esc(x[1])}">${esc(x[0])}</button>`).join("") + `<button data-schnell="${esc(SCHNELL[st.buch.length ? 1 : 0][1])}" data-label="${esc(SCHNELL[st.buch.length ? 1 : 0][0])}">${esc(SCHNELL[st.buch.length ? 1 : 0][0])}</button>`;
+  kiFeld();
+}
+
+// Direktes Chatfeld in der Fundkiste: der einzige Weg zur KI (kein Bot mehr in der Ecke)
+function kiFeld() {
+  const f = $("ki-form"); if (!f) return;
+  f.hidden = !(SERVER || sample);
+  const u = freiUebrig();
+  $("ki-eingabe").disabled = u === 0;
+  if (u === 0) $("ki-eingabe").placeholder = "Die freien Fragen für heute sind aufgebraucht. Die Knöpfe gehen weiter.";
+  $("ki-gespraech").hidden = !st.chat.length;
+}
+function kiAbschicken() {
+  const t = $("ki-eingabe").value.trim(); if (!t || $("chat-senden").disabled) return;
+  $("ki-eingabe").value = ""; chatAuf(""); $("chat-eingabe").value = t; senden();
 }
 
 // --- Buch: dieselbe feste Zuordnung wie auswahl_zu_bauplan.py ---
@@ -819,6 +844,7 @@ function zeigeKnoepfe() {
   const k = offeneSeite ? [["Texte für diese Seite", `Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`], ...SCHNELL] : SCHNELL;
   $("chat-knoepfe").innerHTML = k.map(x => `<button class="leise" data-schnell="${esc(x[1])}" data-label="${esc(x[0])}">${esc(x[0])}</button>`).join("");
   const u = freiUebrig();
+  kiFeld();
   zeigeCode();
   if (SERVER && zugang) { $("chat-eingabe").disabled = false; $("chat-eingabe").placeholder = "Deine Frage an den Assistenten"; }
   else if (SERVER) {
@@ -1273,12 +1299,13 @@ document.addEventListener("click", e => {
     const a = st.reihe.indexOf(t), c = st.reihe.indexOf(aktiv[j]);
     [st.reihe[a], st.reihe[c]] = [st.reihe[c], st.reihe[a]]; alles(); return;
   }
+  if (b.id === "ki-los") { e.preventDefault?.(); kiAbschicken(); return; }
+  if (b.id === "ki-gespraech") { chatAuf(""); return; }
   if (b.dataset.frag != null) { chatAuf(""); if (b.dataset.frag) senden(b.dataset.frag); return; }
   if (b.id === "code-auf") { codeOffen = true; codeMeldung = ""; zeigeCode(); $("code-feld").focus(); return; }
   if (b.dataset.schnell) { senden(b.dataset.schnell, b.dataset.label); return; }
   if (b.id === "chat-zu") { $("chat").hidden = true; return; }
   if (b.id === "chat-senden") { senden(); return; }
-  if (b.id === "ki-knopf") { chatAuf(""); return; }
   if (b.id === "gross-zu") { schliesseSeite(); return; }
   if (b.id === "gross-speichern") { speichereSeite(); return; }
   if (b.id === "gross-ki") { chatAuf(""); senden(`Schreib die Texte auf dieser Seite (${offeneSeite}) neu, passend zu ${ORT}.`); return; }
@@ -1317,18 +1344,20 @@ document.addEventListener("change", e => {
   else return;
   alles(); if (!$("buehne").hidden) { formWahl(); buehneBauen(); }
 });
+document.addEventListener("input", e => { if (e.target.id === "suche") { suche = e.target.value.trim(); zeigeKiste(); } });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); verlaufGehen(e.shiftKey ? 1 : -1); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y" && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); verlaufGehen(1); return; }
   if (e.key === "Enter" && e.target.classList?.contains("klick")) oeffneSeite(e.target.dataset.seite);
+  if (e.key === "Enter" && e.target.id === "ki-eingabe") { e.preventDefault(); kiAbschicken(); return; }
   if (e.key === "Enter" && e.target.id === "chat-eingabe" && !e.shiftKey) { e.preventDefault(); senden(); }
   if (!$("buehne").hidden && e.key === "ArrowRight") blaettern(1);
   if (!$("buehne").hidden && e.key === "ArrowLeft") blaettern(-1);
   if (e.key === "Escape" && !$("inhalt").hidden) { $("inhalt").hidden = true; return; }
   if (e.key === "Escape") { if (!$("buehne").hidden) { $("buehne").hidden = true; return; } schliesseSeite(); $("chat").hidden = true; }
 });
-if (SERVER) { $("ki-knopf").hidden = false; $("chat-status").innerHTML = 'Deine Nachrichten gehen zur Antwort an die KI Claude (Anthropic). <a href="../../datenschutz.html" target="_blank">Datenschutz</a>'; }
-else window.claude?.use?.("sample")?.then?.(x => { sample = x; $("ki-knopf").hidden = !x; }).catch(() => {});
+if (SERVER) { kiFeld(); $("chat-status").innerHTML = 'Deine Nachrichten gehen zur Antwort an die KI Claude (Anthropic). <a href="../../datenschutz.html" target="_blank">Datenschutz</a>'; }
+else window.claude?.use?.("sample")?.then?.(x => { sample = x; kiFeld(); }).catch(() => {});
 addEventListener("claude:export", e => e.detail?.setRows?.("#wand", (D?.funde || []).map(f => ({Thema: f.thema, Art: f.etikett, Titel: f.titel, Jahr: f.jahr || "", Text: f.text || "", Quelle: f.quelle, Lizenz: f.lizenz, "Im Buch": st.buch.includes(f.id) ? "ja" : ""}))));
 
 // --- Einstieg: Ortssuche, dann vorbereitete Daten laden oder live sammeln ---
