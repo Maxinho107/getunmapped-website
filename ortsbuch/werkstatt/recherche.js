@@ -170,12 +170,12 @@ const Recherche = (() => {
 
   // --- Datenabfragen über den Werkstatt-Server ---
   let SERVER = "";
-  async function holen(url, art = "json") {
-    for (let versuch = 0; versuch < 3; versuch++) {
+  async function holen(url, art = "json", versuche = 3) {
+    for (let versuch = 0; versuch < versuche; versuch++) {
       const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({holen: url})}).catch(() => null);
       if (r?.ok) return art === "json" ? r.json() : r.text();
       if (r && r.status !== 429 && r.status < 500) throw new Error("Abfrage abgelehnt: " + r.status);
-      await new Promise(w => setTimeout(w, 1500 * (versuch + 1)));
+      if (versuch < versuche - 1) await new Promise(w => setTimeout(w, 1500 * (versuch + 1)));
     }
     throw new Error("Quelle nicht erreichbar");
   }
@@ -333,21 +333,33 @@ const Recherche = (() => {
     return funde;
   }
 
-  // --- Straßennamen: Herkunft aus OpenStreetMap (name:etymology:wikidata), Namensgeber aus Wikidata ---
+  // --- Straßennamen: Herkunft aus Wikidata (benannt nach) und OpenStreetMap (name:etymology:wikidata) ---
+  async function strassenOsm(ort, r) {
+    const q = `[out:json][timeout:20];way(around:${r},${ort.lat},${ort.lon})["highway"]["name"]["name:etymology:wikidata"];out tags 400;`;
+    // Die öffentlichen Overpass-Server fallen gelegentlich aus: jeder bekommt einen Versuch
+    for (const host of ["https://overpass.private.coffee", "https://overpass-api.de"]) {
+      const o = await holen(`${host}/api/interpreter?data=` + encodeURIComponent(q), "json", 1).catch(() => null);
+      if (o?.elements) return o.elements.map(e => [e.tags.name, (e.tags["name:etymology:wikidata"] || "").split(";").map(x => x.trim()).filter(x => /^Q\d+$/.test(x))]);
+    }
+    return [];
+  }
+  async function strassenWikidata(ort, r) {
+    const b = await sparql(`SELECT DISTINCT ?s ?sl ?i WHERE {
+  SERVICE wikibase:around { ?s wdt:P625 ?c. bd:serviceParam wikibase:center "Point(${ort.lon} ${ort.lat})"^^geo:wktLiteral; wikibase:radius "${r / 1000}". }
+  ?s wdt:P138 ?i; wdt:P31 ?art; rdfs:label ?sl. FILTER(LANG(?sl)="de")
+  VALUES ?art { wd:Q79007 wd:Q174782 wd:Q34442 wd:Q83620 wd:Q54114 wd:Q1251403 wd:Q3352369 } } LIMIT 600`);
+    const je = new Map();
+    for (const x of b) { const n = wert(x, "sl").replace(/ \([^)]*\)$/, "").replace(new RegExp(`, ${reEsc(ort.name)}$`), ""); je.set(n, (je.get(n) || new Set()).add(wert(x, "i").split("/").pop())); }
+    return [...je].map(([n, ids]) => [n, [...ids]]);
+  }
+  const strassenArtikel = s => /(stra(ß|ss)e|gasse|allee|brücke|chaussee|promenade|zeile)$/i.test(s) ? `Die ${s}` : /(platz|weg|ring|markt|damm|steig|stieg|pfad|graben|park|wall|hof|berg)$/i.test(s) ? `Der ${s}` : /ufer$/i.test(s) ? `Das ${s}` : `„${s}“`;
   async function strassennamen(ort) {
     const r = Math.min(4, Math.max(1.5, +ort.radius / 2)) * 1000;
-    const q = `[out:json][timeout:40];way(around:${r},${ort.lat},${ort.lon})["highway"]["name"]["name:etymology:wikidata"];out tags 400;`;
-    // Die öffentlichen Overpass-Server fallen gelegentlich aus (dann kommt HTML statt JSON): mehrere probieren
-    let o = null;
-    for (const host of ["https://overpass.kumi.systems", "https://overpass-api.de"]) {
-      try { o = await holen(`${host}/api/interpreter?data=` + encodeURIComponent(q)); if (o?.elements) break; } catch { o = null; }
-    }
-    if (!o?.elements) throw new Error("OpenStreetMap nicht erreichbar");
-    const nach = new Map();
-    for (const e of o.elements || []) {
-      const ids = (e.tags["name:etymology:wikidata"] || "").split(";").map(x => x.trim()).filter(x => /^Q\d+$/.test(x));
-      if (ids.length === 1 && !nach.has(e.tags.name)) nach.set(e.tags.name, ids[0]);
-    }
+    const [osm, wd] = await Promise.all([strassenOsm(ort, r), strassenWikidata(ort, r).catch(() => null)]);
+    if (!osm.length && !wd) throw new Error("Keine Quelle für Straßennamen erreichbar");
+    const nach = new Map(), ausOsm = new Set();
+    for (const [n, ids] of wd || []) if (ids.length === 1) nach.set(n, ids[0]);
+    for (const [n, ids] of osm) if (ids.length === 1 && !nach.has(n)) { nach.set(n, ids[0]); ausOsm.add(n); }
     if (!nach.size) return [];
     const ids = [...new Set(nach.values())].slice(0, 200);
     const info = {};
@@ -357,36 +369,46 @@ const Recherche = (() => {
       info[wert(b, "i").split("/").pop()] = {l: wert(b, "l"), d: wert(b, "d"), mensch: !!b.mensch, geb: wert(b, "geb").slice(0, 4), tod: wert(b, "tod").slice(0, 4)};
     const funde = [];
     // Menschen zuerst: Sie geben der Straße die besten Geschichten
-    const liste = [...nach.entries()].filter(([, q2]) => info[q2]).sort((a, b) => (info[b[1]].mensch - info[a[1]].mensch) || a[0].localeCompare(b[0], "de"));
+    const liste = [...nach.entries()].filter(([, q2]) => info[q2] && !/^(Norden|Süden|Osten|Westen)$/.test(info[q2].l)).sort((a, b) => (info[b[1]].mensch - info[a[1]].mensch) || a[0].localeCompare(b[0], "de"));
     for (const [strasse, q2] of liste.slice(0, 60)) {
       const i = info[q2], jahre = i.geb ? ` (${i.geb}${i.tod ? "–" + i.tod : ""})` : "";
       // Nur Fakten aus den Quellen, kurze feste Satzmuster
-      const text = i.mensch ? `Die ${strasse} ist nach ${i.l}${jahre} benannt${i.d ? ": " + i.d.replace(/\s*\(\d{3,4}\s*[-–]\s*\d{3,4}\)\s*$/, "").replace(/^./, c => c.toUpperCase()) + "." : "."}`
+      const text = i.mensch ? `${strassenArtikel(strasse)} ist nach ${i.l}${jahre} benannt${i.d ? ": " + i.d.replace(/\s*\(\d{3,4}\s*[-–]\s*\d{3,4}\)\s*$/, "").replace(/^./, c => c.toUpperCase()) + "." : "."}`
         : `Der Name ${strasse} geht zurück auf „${i.l}“${i.d ? " (" + i.d + ")" : ""}.`;
       funde.push({typ: "geschichte", thema: "Straßennamen und ihre Herkunft", etikett: i.mensch ? "Namensgeber" : "Namensherkunft", titel: strasse, text,
-        quelle: "OpenStreetMap-Mitwirkende (name:etymology), Wikidata", lizenz: "ODbL (Zuordnung), CC0 (Daten)", link: "https://www.wikidata.org/wiki/" + q2});
+        ...(ausOsm.has(strasse) ? {quelle: "OpenStreetMap-Mitwirkende (name:etymology), Wikidata", lizenz: "ODbL (Zuordnung), CC0 (Daten)"} : {quelle: "Wikidata", lizenz: "CC0"}), link: "https://www.wikidata.org/wiki/" + q2});
     }
     return funde;
   }
 
   // --- Wikipedia: Abschnitte zum Ort; Text wird vom Server neu formuliert (CC BY-SA, keine wörtliche Übernahme) ---
   const WIKI_ABSCHNITTE = [["Geschichte", "Geschichte"], ["Name", "Der Ortsname"], ["Namensherkunft", "Der Ortsname"], ["Etymologie", "Der Ortsname"],
-    ["Geographie", "Lage und Landschaft"], ["Geografie", "Lage und Landschaft"], ["Wirtschaft", "Wirtschaft und Arbeit"], ["Religion", "Glaube und Kirchen"], ["Sehenswürdigkeiten", "Was es zu sehen gibt"]];
+    ["Geographie", "Lage und Landschaft"], ["Geografie", "Lage und Landschaft"], ["Wirtschaft", "Wirtschaft und Arbeit"], ["Religion", "Glaube und Kirchen"], ["Sehenswürdigkeiten", "Was es zu sehen gibt"], ["Kultur und Sehenswürdigkeiten", "Was es zu sehen gibt"]];
+  const WIKI_KAPITEL = 8; // höchstens so viele Unterkapitel der Ortsgeschichte
   async function wikipedia(ort) {
     const t = (await sparql(`SELECT ?a WHERE { ?a schema:about wd:${ort.q}; schema:isPartOf <https://de.wikipedia.org/> }`))[0];
     if (!t) return [];
     const titel = decodeURIComponent(wert(t, "a").split("/wiki/").pop()), seite = "https://de.wikipedia.org/wiki/" + wert(t, "a").split("/wiki/").pop();
     const d = await holen("https://de.wikipedia.org/w/api.php?" + new URLSearchParams({action: "query", format: "json", prop: "extracts", explaintext: 1, exsectionformat: "wiki", redirects: 1, titles: titel.replace(/_/g, " ")}));
     const text = Object.values(d.query?.pages || {})[0]?.extract || "";
-    const teile = text.split(/\n(?===+ [^=\n]+ ==+\n)/), funde = [], schon = new Set();
+    // Nur an Hauptüberschriften teilen: Viele Abschnitte beginnen direkt mit einer Unterüberschrift und wären sonst leer
+    const teile = text.split(/\n(?=== [^=\n]+ ==\n)/), funde = [], schon = new Set();
+    const glatt = s => s.replace(/\n=+ [^\n]+ =+(?=\n)/g, "\n").replace(/\s+/g, " ").trim();
+    const kurz = s => s.length <= 1200 ? s : s.slice(0, s.lastIndexOf(". ", 1200) + 1) || s.slice(0, 1200);
+    const dazu = (thema, titel, inhalt, id) => funde.push({typ: "geschichte", thema, etikett: "Wikipedia", titel, text: kurz(inhalt),
+      wiki: `w2:${ort.q}:${id}`, quelle: "Wikipedia", lizenz: "Text: Unmapped, Fakten nach Wikipedia (CC BY-SA 4.0)", link: seite});
     for (const tl of teile) {
-      const m = tl.match(/^(=+) ([^=\n]+) =+\n([\s\S]*)$/); if (!m || m[1].length !== 2) continue;
-      const hit = WIKI_ABSCHNITTE.find(([k]) => m[2].trim().startsWith(k)); if (!hit || schon.has(hit[1])) continue;
-      const inhalt = m[3].replace(/\n=+ [^\n]+ =+\n/g, "\n").replace(/\s+/g, " ").trim().slice(0, 1200);
-      if (inhalt.length < 80) continue;
+      const m = tl.match(/^== ([^=\n]+) ==\n([\s\S]*)$/); if (!m) continue;
+      const hit = WIKI_ABSCHNITTE.find(([k]) => m[1].trim().startsWith(k)); if (!hit || schon.has(hit[1])) continue;
       schon.add(hit[1]);
-      funde.push({typ: "geschichte", thema: hit[1] === "Geschichte" ? "Geschichte des Ortes" : "Der Ort im Überblick", etikett: "Wikipedia", titel: `${hit[1]}: ${ort.name}`, text: inhalt,
-        wiki: `w:${ort.q}:${hit[0]}`, quelle: "Wikipedia", lizenz: "Text: Unmapped, Fakten nach Wikipedia (CC BY-SA 4.0)", link: seite});
+      const kennung = hit[0].replace(/[^\w]/g, "");
+      if (hit[1] !== "Geschichte") { const inhalt = glatt("\n" + m[2]); if (inhalt.length >= 80) dazu("Der Ort im Überblick", `${hit[1]}: ${ort.name}`, inhalt, kennung); continue; }
+      // Die Ortsgeschichte kapitelweise, damit auch die neuere Zeit vorkommt
+      const kapitel = ("\n" + m[2]).split(/\n(?==== [^=\n]+ ===\n)/).map((k, i) => {
+        const u = k.match(/^=== ([^=\n]+) ===\n([\s\S]*)$/); return {i, titel: u ? u[1].trim() : ort.name, inhalt: glatt("\n" + (u ? u[2] : k))};
+      }).filter(k => k.inhalt.length >= 120 && !/^(eingemeindung|einwohner|bevölkerung|literatur|wappen|konfessionsstatistik)/i.test(k.titel));
+      const auswahl = kapitel.length > WIKI_KAPITEL ? Array.from({length: WIKI_KAPITEL}, (_, i) => kapitel[Math.round(i * (kapitel.length - 1) / (WIKI_KAPITEL - 1))]) : kapitel;
+      for (const k of auswahl) dazu("Geschichte des Ortes", `Geschichte: ${k.titel}`, k.inhalt, kennung + k.i);
     }
     return funde;
   }
@@ -552,14 +574,21 @@ const Recherche = (() => {
 
   // KuLaDig-Texte dürfen nicht wörtlich ins Buch: der Server lässt sie neu formulieren
   async function umschreiben(funde, melden) {
-    const offen = funde.filter(f => (f.kuladig || f.wiki) && !f.eigenerText);
-    for (let i = 0; i < offen.length; i += 10) {
-      const teil = offen.slice(i, i + 10);
-      const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({umschreiben: teil.map(f => ({id: String(f.kuladig || f.wiki), titel: f.titel, text: f.text, quelle: f.wiki ? "wikipedia" : "kuladig"}))})}).catch(() => null);
-      const d = r?.ok ? await r.json() : {};
-      for (const f of teil) { const id = String(f.kuladig || f.wiki); if (d.texte?.[id]) { f.text = d.texte[id]; f.eigenerText = true; } }
-      melden?.(`Texte in eigenen Worten: ${Math.min(i + 10, offen.length)} von ${offen.length}`);
+    // Kleine Pakete: Ist eine Antwort der KI unlesbar, fehlen nur wenige Texte, und die kommen in einer zweiten Runde einzeln dran
+    const alle = funde.filter(f => f.kuladig || f.wiki);
+    for (const paket of [4, 1]) {
+      const offen = alle.filter(f => !f.eigenerText), teile = [];
+      for (let i = 0; i < offen.length; i += paket) teile.push(offen.slice(i, i + paket));
+      const naechstes = async () => {
+        for (let teil; (teil = teile.shift());) {
+          const r = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({umschreiben: teil.map(f => ({id: String(f.kuladig || f.wiki), titel: f.titel, text: f.text, quelle: f.wiki ? "wikipedia" : "kuladig"}))})}).catch(() => null);
+          const d = r?.ok ? await r.json().catch(() => ({})) : {};
+          for (const f of teil) { const id = String(f.kuladig || f.wiki); if (d.texte?.[id]) { f.text = d.texte[id]; f.eigenerText = true; } }
+          melden?.(`Texte in eigenen Worten: ${alle.filter(f => f.eigenerText).length} von ${alle.length}`);
+        }
+      };
+      await Promise.all([naechstes(), naechstes(), naechstes()]);
     }
   }
 

@@ -8,7 +8,7 @@ const ERLAUBT = [
   /^https:\/\/commons\.wikimedia\.org\/w\/api\.php\?action=query&/,
   /^https:\/\/www\.kuladig\.de\/api\/public\/Objekt\?/,
   /^https:\/\/api\.deutsche-digitale-bibliothek\.de\/2\/(search\/index\/search\/select\?|items\/[A-Z0-9]+\/view$)/,
-  /^https:\/\/(overpass\.kumi\.systems|overpass-api\.de)\/api\/interpreter\?data=/,
+  /^https:\/\/(overpass\.private\.coffee|overpass-api\.de)\/api\/interpreter\?data=/,
   /^https:\/\/de\.wikipedia\.org\/w\/api\.php\?action=query&/,
   /^https:\/\/www\.landesarchiv-nrw\.de\/digitalisate\/[\w~\/.-]+\/mets\.xml$/,
   /^https:\/\/search\.kartenforum\.slub-dresden\.de\/vk20\/_search\?source_content_type=application\/json&source=/,
@@ -24,14 +24,19 @@ async function schluessel(text) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+// Overpass meldet Störungen mit Status 200 und einer HTML-Seite oder "runtime error": nie als Ergebnis speichern
+const brauchbar = (url, text) => !url.includes("overpass") || (text.trimStart().startsWith("{") && !/"remark":\s*"runtime error/.test(text));
+
 export async function holen(url, env) {
   if (typeof url !== "string" || url.length > 8000 || !ERLAUBT.some((r) => r.test(url))) return { status: 400, text: "Quelle nicht erlaubt" };
   const k = "q:" + (await schluessel(url));
   const alt = env.FUNDE ? await env.FUNDE.get(k) : null;
-  if (alt) return { status: 200, text: alt, typ: url.endsWith(".xml") ? "application/xml" : "application/json" };
-  const r = await fetch(url, { headers: { ...UA, Accept: url.includes("sparql") ? "application/sparql-results+json" : "*/*" } });
+  if (alt && brauchbar(url, alt)) return { status: 200, text: alt, typ: url.endsWith(".xml") ? "application/xml" : "application/json" };
+  const r = await fetch(url, { headers: { ...UA, Accept: url.includes("sparql") ? "application/sparql-results+json" : "*/*" }, signal: AbortSignal.timeout(url.includes("overpass") ? 12000 : 60000) }).catch(() => null);
+  if (!r) return { status: 502, text: "Quelle antwortet nicht" };
   const text = await r.text();
   if (!r.ok) return { status: r.status === 429 ? 429 : 502, text: "Quelle antwortet " + r.status };
+  if (!brauchbar(url, text)) return { status: 502, text: "Quelle liefert keine Daten" };
   if (text.length > MAX_ANTWORT) return { status: 413, text: "Antwort zu groß" };
   if (env.FUNDE) await env.FUNDE.put(k, text, { expirationTtl: HALTBAR }).catch(() => {});
   return { status: 200, text, typ: r.headers.get("Content-Type") || "application/json" };
