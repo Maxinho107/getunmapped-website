@@ -37,7 +37,7 @@ const Recherche = (() => {
     he: {
       dop: {basis: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows", ebene: "he_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["he"], credit: "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG)", lizenz: "frei nutzbar (§ 24 HVGG)"},
     },
-    bb: {schmettau: null}, be: {schmettau: null}, bw: {}, by: {}, ni: {}, mv: {}, sl: {}, sn: {}, hh: {hamburg1925: null, hamburg1960: null},
+    bb: {schmettau: null}, be: {schmettau: null}, bw: {}, by: {}, ni: {}, mv: {}, sl: {}, sn: {}, th: {}, sh: {}, st: {}, hb: {}, hh: {hamburg1925: null, hamburg1960: null},
   };
   // Länderspezifische Zusatzkarten (eigener Schlüssel)
   const SCHMETTAU = {basis: "https://isk.geobasis-bb.de/mapproxy/schmettau/service/wms", ebene: "schmettau", format: "image/png", zeit: "1767–1787", titel: "Schmettausches Kartenwerk", laender: ["bb", "be"], credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz (Digitales Schmettausches Kartenwerk, LGB Brandenburg)", lizenz: "dl-de/by-2-0"};
@@ -53,6 +53,11 @@ const Recherche = (() => {
   const jahrJetzt = new Date().getFullYear(), BY = "dl-de/by-2-0", ZERO = "dl-de/zero-2-0";
   const luftbildHeute = (basis, ebene, credit, lizenz) => ({basis, ebene, format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", credit, lizenz});
   const BVV = "Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de";
+  // Schleswig-Holstein liefert erst ab etwa 9 m je Pixel ein Bild (sonst weiß): größere Vorschau, höchstens 8 km Breite.
+  // Die Karten sind schwarz-weiß mit viel Papierweiß, deshalb die niedrige Schwelle bei der Abdeckung.
+  const LVERM_SH = "© GeoBasis-DE/LVermGeo SH/CC BY 4.0";
+  const SH_KARTE = (ebene, zeit, epoche, titel, text) => ({basis: "https://dienste.gdi-sh.de/WMS_SH_FD_Chronologen", ebene: String(ebene), format: "image/jpeg", zeit, epoche, titel, text,
+    px: 1600, maxM: 8000, mind: 0.2, credit: LVERM_SH, lizenz: "CC BY 4.0"});
   const NEU = {
     bb: {
       messtisch: {basis: LGB_WMS + "dr25/service/wms", ebene: "dr25", format: "image/png", zeit: "1901–1945", titel: "Messtischblatt", credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz, dl-de/by-2-0", lizenz: BY},
@@ -76,6 +81,19 @@ const Recherche = (() => {
     ni: {dop: luftbildHeute("https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms", "ni_dop20", `LGLN (${jahrJetzt})`, "CC BY 4.0")},
     mv: {dop: luftbildHeute("https://www.geodaten-mv.de/dienste/adv_dop", "mv_dop", `© GeoBasis-DE/M-V ${jahrJetzt}`, "CC BY 4.0")},
     sl: {dop: luftbildHeute("https://geoportal.saarland.de/freewms/dop2023", "sl_dop20_rgb", `© GeoBasis DE/LVGL-SL (${jahrJetzt}), dl-de/by-2-0, www.lvgl.saarland.de`, BY)},
+    // Diese drei Server weisen Rechenzentren ab, deshalb vom PC aus geprüft (22.12.2026).
+    // Bremen: Bremerhaven hat eine eigene Ebene, beide zusammen brauchen über 20 s.
+    // Eingebaut ist nur das heutige Luftbild: Für die historischen Luftbilder nennt der Datensatz trotz CC BY im Dienst Gebühren.
+    hb: {dop: luftbildHeute("https://geodienste.bremen.de/wms_dop_lb", ort => ort.lat > 53.4 ? "dop10_2025_BHV" : "dop10_2025_HB", "Landesamt GeoInformation Bremen", "CC BY 4.0")},
+    st: {dop: luftbildHeute("https://www.geodatenportal.sachsen-anhalt.de/wss/service/ST_LVermGeo_DOP_WMS_OpenData/guest", "lsa_lvermgeo_dop20_2", `© GeoBasis-DE / LVermGeo ST ${jahrJetzt}, dl-de/by-2-0`, BY)},
+    sh: {
+      sh_1878: SH_KARTE(3, "1878–1880", "Um 1880", "Preußische Landesaufnahme", "Die Preußische Landesaufnahme entstand hier zwischen 1878 und 1880 im Maßstab 1:25.000. Sie zeigt Dörfer, Knicks, Wege und Gewässer aus der frühen Kaiserzeit."),
+      sh_1902: SH_KARTE(2, "1902–1930", "Um 1915", "Messtischblatt", "Das Messtischblatt im Maßstab 1:25.000 aus den Jahren 1902 bis 1930 zeigt Wege, Häuser, Wald und Gewässer so, wie sie damals verzeichnet waren."),
+      sh_1932: SH_KARTE(1, "1932–1950", "Um 1940", "Messtischblatt", "Diese Ausgabe des Messtischblatts im Maßstab 1:25.000 stammt aus den Jahren 1932 bis 1950."),
+      sh_1953: SH_KARTE(0, "1953–1956", "Um 1955", "Topographische Karte 1:25.000", "Die Topographische Karte 1:25.000 aus den Jahren 1953 bis 1956 zeigt den Ort in der Zeit des Wiederaufbaus."),
+      dop: luftbildHeute("https://dienste.gdi-sh.de/WMS_SH_DOP20col_OpenGBD", "sh_dop20_rgb", LVERM_SH, "CC BY 4.0"),
+    },
+    th: {dop: luftbildHeute("https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP", "th_dop", "© GDI-Th", "CC BY 4.0")},
     sn: {dop: luftbildHeute("https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest", "sn_dop_020", "GeoSN", BY)},
   };
   NEU.be.messtisch = NEU.bb.messtisch; NEU.be.tk10_1990 = NEU.bb.tk10_1990;
@@ -145,10 +163,12 @@ const Recherche = (() => {
     const dLon = breiteM / (111320 * Math.cos(lat * Math.PI / 180)) / 2, dLat = breiteM / 110540 / 2;
     return [lon - dLon, lat - dLat, lon + dLon, lat + dLat].map(x => x.toFixed(6)).join(",");
   }
+  // Breite des Ausschnitts: fester Wert des Dienstes, sonst die des Ortes, begrenzt auf das, was der Dienst noch zeichnet
+  const breiteVon = (e, ort) => e.breiteM || Math.min(ort.breiteM, e.maxM || Infinity);
   function wmsUrl(k, ort, px, format) {
     const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : dienst(k, ort.land);
-    const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
-      BBOX: bbox(ort.lon, ort.lat, e.breiteM || ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format, ...(e.extra || {})});
+    const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: typeof e.ebene === "function" ? e.ebene(ort) : e.ebene, STYLES: "", SRS: "EPSG:4326",
+      BBOX: bbox(ort.lon, ort.lat, breiteVon(e, ort)), WIDTH: px, HEIGHT: px, FORMAT: format || e.format, ...(e.extra || {})});
     return e.basis + "?" + p;
   }
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
@@ -435,7 +455,8 @@ const Recherche = (() => {
   async function karten(ort) {
     const ergebnis = {};
     await Promise.all(Object.keys(KARTEN).filter(k => dienst(k, ort.land)).map(async k => {
-      if (await abdeckung(wmsUrl(k, ort, VORSCHAU_PX)) >= (dienst(k, ort.land).mind || 0.9)) ergebnis[k] = 1;
+      const e = dienst(k, ort.land);
+      if (await abdeckung(wmsUrl(k, ort, e.maxM ? e.px : VORSCHAU_PX)) >= (e.mind || 0.9)) ergebnis[k] = 1;
     }));
     if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
@@ -443,7 +464,7 @@ const Recherche = (() => {
     const out = {};
     for (const k of Object.keys(ergebnis)) {
       const jahr = k.split(":")[1], e = dienst(k, ort.land) || {};
-      out[k] = {bild: wmsUrl(k, ort, e.px || VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit, titel: jahr ? "Luftbilder" : e.titel, ...(e.breiteM && {breiteM: e.breiteM}),
+      out[k] = {bild: wmsUrl(k, ort, e.px || VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit, titel: jahr ? "Luftbilder" : e.titel, ...((e.breiteM || breiteVon(e, ort) !== ort.breiteM) && {breiteM: breiteVon(e, ort)}), ...(e.text && {epoche: e.epoche, text: e.text}),
         credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
     }
