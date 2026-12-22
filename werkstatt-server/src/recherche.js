@@ -11,6 +11,9 @@ const ERLAUBT = [
   /^https:\/\/(overpass\.kumi\.systems|overpass-api\.de)\/api\/interpreter\?data=/,
   /^https:\/\/de\.wikipedia\.org\/w\/api\.php\?action=query&/,
   /^https:\/\/www\.landesarchiv-nrw\.de\/digitalisate\/[\w~\/.-]+\/mets\.xml$/,
+  /^https:\/\/search\.kartenforum\.slub-dresden\.de\/vk20\/_search\?source_content_type=application\/json&source=/,
+  /^https:\/\/owsproxy\.lgl-bw\.de\/owsproxy\/ows\/WMS_LAD_Kulturdenkmale_Bau_Kunstdenkmalpflege\?SERVICE=WMS&VERSION=1\.1\.1&REQUEST=GetFeatureInfo&/,
+  /^https:\/\/gis-bldam-brandenburg\.de\/ows\/baudenkmale\?SERVICE=WFS&VERSION=2\.0\.0&REQUEST=GetFeature&/,
 ];
 const MAX_ANTWORT = 3_000_000;
 const HALTBAR = 30 * 24 * 3600; // Sekunden im Zwischenspeicher

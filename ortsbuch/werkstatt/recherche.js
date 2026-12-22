@@ -16,6 +16,8 @@ const Recherche = (() => {
     uraufnahme: {basis: WMS + "wms_nw_uraufnahme", ebene: "nw_uraufnahme_rw", format: "image/png", zeit: "1836–1850", titel: "Preußische Uraufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     neuaufnahme: {basis: WMS + "wms_nw_neuaufnahme", ebene: "nw_neuaufnahme", format: "image/png", zeit: "1891–1912", titel: "Preußische Neuaufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     messtisch: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "messtischblatt_vor_1945", format: "image/png", zeit: "1922–1945", titel: "Messtischblatt", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
+    tk25ddr: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "tk25_ddr_ausgabe_staat", format: "image/png", zeit: "1950–1990", titel: "Topographische Karte 1:25.000 (DDR)", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
+    tk25_90: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "tk25_ab_1990", format: "image/png", zeit: "ab 1990", titel: "Topographische Karte 1:25.000 (ab 1990)", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
     dop: {basis: WMS + "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     heute: {basis: "https://sgx.geodatenzentrum.de/wms_topplus_open", ebene: "web", format: "image/jpeg", zeit: "aktuell", titel: "Karte heute", laender: "alle", credit: `© BKG ${new Date().getFullYear()}, Datenquellen: sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html`, lizenz: "dl-de/by-2-0"},
   };
@@ -28,12 +30,14 @@ const Recherche = (() => {
       tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
       uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
       bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
+      tk25_1913: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1913"}, format: "image/png", zeit: "1913", titel: "Topographische Karte 1:25.000 (1913)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      tk25_1953: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1953"}, format: "image/png", zeit: "1953", titel: "Topographische Karte 1:25.000 (1953)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
       dop: {basis: RP + "rp_dop20.fcgi", ebene: "rp_dop20", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
     },
     he: {
       dop: {basis: "https://www.gds-srv.hessen.de/cgi-bin/lika-services/ogc-free-images.ows", ebene: "he_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["he"], credit: "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG)", lizenz: "frei nutzbar (§ 24 HVGG)"},
     },
-    bb: {schmettau: null}, be: {schmettau: null}, hh: {hamburg1925: null, hamburg1960: null},
+    bb: {schmettau: null}, be: {schmettau: null}, bw: {}, by: {}, ni: {}, mv: {}, sl: {}, sn: {}, hh: {hamburg1925: null, hamburg1960: null},
   };
   // Länderspezifische Zusatzkarten (eigener Schlüssel)
   const SCHMETTAU = {basis: "https://isk.geobasis-bb.de/mapproxy/schmettau/service/wms", ebene: "schmettau", format: "image/png", zeit: "1767–1787", titel: "Schmettausches Kartenwerk", laender: ["bb", "be"], credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz (Digitales Schmettausches Kartenwerk, LGB Brandenburg)", lizenz: "dl-de/by-2-0"};
@@ -42,7 +46,41 @@ const Recherche = (() => {
   KARTEN_LAND.hh.hamburg1925 = HAMBURG("1925-1930", "1925–1930");
   KARTEN_LAND.hh.hamburg1960 = HAMBURG("1960-1970", "1960–1970");
   KARTEN.schmettau = SCHMETTAU; KARTEN.hamburg1925 = KARTEN_LAND.hh.hamburg1925; KARTEN.hamburg1960 = KARTEN_LAND.hh.hamburg1960;
-  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch;
+  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch; KARTEN.tk25_1913 = KARTEN_LAND.rp.tk25_1913; KARTEN.tk25_1953 = KARTEN_LAND.rp.tk25_1953;
+  // Weitere Länderdienste, am 22.12.2026 geprüft (Lizenz aus dem Dienst selbst, GetMap, CORS offen)
+  const LGB = "© GeoBasis-DE/LGB, dl-de/by-2-0", LGL = `LGL-BW (${new Date().getFullYear()}) Datenlizenz Deutschland – Namensnennung – Version 2.0, www.lgl-bw.de`;
+  const LGB_WMS = "https://isk.geobasis-bb.de/mapproxy/", LGL_WMS = "https://owsproxy.lgl-bw.de/owsproxy/ows/", BE_WMS = "https://gdi.berlin.de/services/wms/";
+  const jahrJetzt = new Date().getFullYear(), BY = "dl-de/by-2-0", ZERO = "dl-de/zero-2-0";
+  const luftbildHeute = (basis, ebene, credit, lizenz) => ({basis, ebene, format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", credit, lizenz});
+  const NEU = {
+    bb: {
+      messtisch: {basis: LGB_WMS + "dr25/service/wms", ebene: "dr25", format: "image/png", zeit: "1901–1945", titel: "Messtischblatt", credit: "© Staatsbibliothek zu Berlin – Preußischer Kulturbesitz, dl-de/by-2-0", lizenz: BY},
+      tk10_1990: {basis: LGB_WMS + "dtk10_1986_2000_farbe/service/wms", ebene: "bb_dtk10_1986-2000_farbe", format: "image/png", zeit: "1986–2000", titel: "Topographische Karte 1:10.000", credit: LGB, lizenz: BY},
+      dop: luftbildHeute(LGB_WMS + "dop20c/service/wms", "bebb_dop20c", LGB, BY),
+    },
+    be: {
+      luftbild1928: {basis: BE_WMS + "luftbild_1928_04", ebene: "c_luftbilder_1928_04_raster", format: "image/jpeg", zeit: "1928", titel: "Luftbild 1928", credit: "Geoportal Berlin", lizenz: ZERO},
+      luftbild1953: {basis: BE_WMS + "luftbild_1953_22", ebene: "c_luftbilder_1953_22_raster", format: "image/jpeg", zeit: "1953", titel: "Luftbild 1953", credit: "Geoportal Berlin", lizenz: ZERO},
+      dop: luftbildHeute(BE_WMS + "truedop_2024", "truedop_2024", "Geoportal Berlin", ZERO),
+    },
+    he: {luftbild1960: {basis: "https://gds-srv.hessen.de/cgi-bin/hdop/he-hdop.ows", ebene: "he_hdop", format: "image/jpeg", zeit: "1952–1967", titel: "Luftbild der Nachkriegszeit",
+      credit: "Hessische Verwaltung für Bodenmanagement und Geoinformation (HVBG), Ausschnitt", lizenz: "frei nutzbar (§ 18 HVGG)"}},
+    bw: {
+      // Die Flurkarte ist eine feine Schwarz-Weiß-Zeichnung: kleiner Ausschnitt, größere Vorschau
+      flurkarte: {basis: LGL_WMS + "WMS_LGL-BW_HIST_FKWue_25_K", ebene: "RDS.LY_HISTFK25_SWKOMBI", format: "image/png", zeit: "1818–1840", titel: "Württembergische Flurkarte 1:2.500", breiteM: 900, px: 1600, mind: 0.3, credit: LGL, lizenz: BY},
+      gemarkung: {basis: LGL_WMS + "WMS_LGL-BW_HIST_GMKUeBad_10_K", ebene: "RDS.LY_HISTGEM_COL", format: "image/png", zeit: "um 1900", titel: "Badischer Gemarkungsplan 1:10.000", breiteM: 3000, mind: 0.7, credit: LGL, lizenz: BY},
+      dop: luftbildHeute(LGL_WMS + "WMS_LGL-BW_ATKIS_DOP_20_C", "IMAGES_DOP_20_RGB", LGL, BY),
+    },
+    by: {dop: luftbildHeute("https://geoservices.bayern.de/od/wms/dop/v1/dop20", "by_dop20c", "Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de", "CC BY 4.0")},
+    ni: {dop: luftbildHeute("https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms", "ni_dop20", `LGLN (${jahrJetzt})`, "CC BY 4.0")},
+    mv: {dop: luftbildHeute("https://www.geodaten-mv.de/dienste/adv_dop", "mv_dop", `© GeoBasis-DE/M-V ${jahrJetzt}`, "CC BY 4.0")},
+    sl: {dop: luftbildHeute("https://geoportal.saarland.de/freewms/dop2023", "sl_dop20_rgb", `© GeoBasis DE/LVGL-SL (${jahrJetzt}), dl-de/by-2-0, www.lvgl.saarland.de`, BY)},
+    sn: {dop: luftbildHeute("https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest", "sn_dop_020", "GeoSN", BY)},
+  };
+  NEU.be.messtisch = NEU.bb.messtisch; NEU.be.tk10_1990 = NEU.bb.tk10_1990;
+  for (const [land, dienste] of Object.entries(NEU)) for (const [k, e] of Object.entries(dienste)) {
+    e.laender = [...(e.laender || []), land]; KARTEN_LAND[land][k] = e; KARTEN[k] ||= e;
+  }
   // Der passende Dienst für einen Schlüssel in einem Land (oder null)
   const dienst = (k, land) => {
     const e = KARTEN_LAND[land]?.[k] || KARTEN[k];
@@ -109,7 +147,7 @@ const Recherche = (() => {
   function wmsUrl(k, ort, px, format) {
     const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : dienst(k, ort.land);
     const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
-      BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
+      BBOX: bbox(ort.lon, ort.lat, e.breiteM || ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format, ...(e.extra || {})});
     return e.basis + "?" + p;
   }
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
@@ -379,15 +417,134 @@ const Recherche = (() => {
     if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
     }
-    const reihe = ["schmettau", "tranchot", "bayerisch", "uraufnahme", "neuaufnahme", "hamburg1925", "messtisch", "hamburg1960", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
     const out = {};
-    for (const k of reihe) if (ergebnis[k]) {
+    for (const k of Object.keys(ergebnis)) {
       const jahr = k.split(":")[1], e = dienst(k, ort.land) || {};
-      out[k] = {bild: wmsUrl(k, ort, VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit,
+      out[k] = {bild: wmsUrl(k, ort, e.px || VORSCHAU_PX), druck: wmsUrl(k, ort, DRUCK_PX, "image/jpeg"), zeit: jahr || e.zeit, titel: jahr ? "Luftbilder" : e.titel, ...(e.breiteM && {breiteM: e.breiteM}),
         credit: jahr ? (+jahr < 1970 ? "Geobasis NRW, Hansa Luftbild AG, Landesarchiv NRW, RW 0230" : "Geobasis NRW") : e.credit,
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
     }
-    return out;
+    Object.assign(out, await kartenforum(ort).catch(e => { console.warn("Kartenforum", e); return {}; }));
+    // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
+    const alter = k => k === "heute" ? 9999 : +(out[k].zeit.match(/\d{4}/) || [9998])[0];
+    return Object.fromEntries(Object.keys(out).sort((x, y) => alter(x) - alter(y)).map(k => [k, out[k]]));
+  }
+
+  // --- Virtuelles Kartenforum der SLUB Dresden: einzelne georeferenzierte Blätter aus ganz Deutschland ---
+  // Frei (CC BY-SA 4.0) sind laut Dienst nur Karten von vor 1900, jüngere sind gesperrt.
+  const SLUB_ART = {mtb: "Messtischblatt", mb: "Sächsisches Meilenblatt", ae: "Äquidistantenkarte von Sachsen", tk: "Topographische Karte"};
+  function imVieleck(x, y, r) {
+    let drin = false;
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+      if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) drin = !drin;
+    return drin;
+  }
+  // Größter Ausschnitt, der ganz auf dem Blatt liegt und den Ort noch in der Mitte des Bildes hat
+  function ausschnitt(ort, ring, wunschM) {
+    const mitte = [0, 1].map(i => (Math.min(...ring.map(p => p[i])) + Math.max(...ring.map(p => p[i]))) / 2);
+    const mLon = 111320 * Math.cos(ort.lat * Math.PI / 180), mLat = 110540;
+    const weg = [(mitte[0] - ort.lon) * mLon, (mitte[1] - ort.lat) * mLat], lang = Math.hypot(...weg) || 1;
+    // Erst möglichst mittig, auch wenn der Ausschnitt dafür kleiner wird; nur sonst darf der Ort an den Rand rücken
+    for (const [klein, wege] of [[wunschM * 0.45, [0, 0.1, 0.2]], [600, [0, 0.1, 0.2, 0.3, 0.4]]]) for (let b = wunschM; b >= Math.max(600, klein); b *= 0.88) for (const v of wege) {
+      const s = Math.min(v * b, lang) / lang, lon = ort.lon + weg[0] * s / mLon, lat = ort.lat + weg[1] * s / mLat;
+      const passt = [-0.5, 0, 0.5].every(i => [-0.5, 0, 0.5].every(j => imVieleck(lon + i * b / mLon, lat + j * b / mLat, ring)));
+      if (passt) return {lon, lat, breiteM: Math.round(b)};
+    }
+    return null;
+  }
+  function slubAngaben(s) {
+    const lang = s.title_long || s.title, zahlen = lang.match(/(vor|um|nach|ca\.)?\s*(1[4-8]\d\d)(?:\s*[-–]\s*1[4-8]\d\d)?\s*$/i);
+    const jahr = zahlen?.[2] || s.time_published.slice(0, 4), vor = (zahlen?.[1] || "").replace("ca.", "um").toLowerCase();
+    const m = lang.match(/1:\s?([\d .]+\d)/), massstab = m ? +m[1].replace(/\D/g, "") : s.map_scale;
+    const name = s.map_type === "tkx" ? (massstab === 20000 ? "Elbstromkarte " : "Topographische Karte ") + s.title : SLUB_ART[s.map_type] ? `${SLUB_ART[s.map_type]} ${s.map_type === "mb" ? "" : (s.title || "").replace(/^(Section|Sektion|Karte von)\s+/, "")}`.trim()
+      : lang.replace(/^\s*[\d,./]+\s*:\s*/, "").replace(/,?\s*(ca\. )?1:\s?[\d .]+.*$/, "").split(/,| : | \/ |\[/)[0].trim();
+    return {jahr, wann: vor ? `${vor} ${jahr}` : jahr, massstab, name: (name.length < 10 ? lang : name).slice(0, 80), hand: /handzeichnung/i.test(lang)};
+  }
+  async function kartenforum(ort) {
+    const frage = {size: 60, _source: ["map_type", "map_scale", "title", "title_long", "time_published", "geometry", "type"], query: {bool: {filter: [
+      {range: {time_period_end: {lt: "1900-01-01"}}}, {term: {has_georeference: true}},
+      {geo_shape: {geometry: {relation: "intersects", shape: {type: "point", coordinates: [ort.lon, ort.lat]}}}}]}}};
+    const d = await holen("https://search.kartenforum.slub-dresden.de/vk20/_search?source_content_type=application/json&source=" + encodeURIComponent(JSON.stringify(frage)));
+    const blaetter = [];
+    for (const h of d.hits?.hits || []) {
+      const s = h._source, nr = (h._id.match(/id-(\d+)$/) || [])[1], g = s.geometry;
+      if (!nr || nr === "10010562" || s.type !== "single_sheet" || !g || /ansicht|fiktiv|entwurf/i.test(s.title_long || "")) continue; // 10010562: schräger Scan mit Messkeil
+      const a = slubAngaben(s); if (a.massstab > 100000 || +a.jahr >= 1900) continue;
+      const ring = (g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(p => p[0])).find(r => imVieleck(ort.lon, ort.lat, r)); if (!ring) continue;
+      const breiteKm = (Math.max(...ring.map(p => p[0])) - Math.min(...ring.map(p => p[0]))) * 70;
+      if (!a.massstab && breiteKm > 40) continue; // Länderkarten ohne Maßstab zeigen den Ort nur als Punkt
+      const bild = ausschnitt(ort, ring, a.massstab === 100000 ? Math.max(10000, ort.breiteM) : ort.breiteM); if (!bild) continue;
+      blaetter.push({nr, ...a, bild, fein: a.massstab || breiteKm * 1000});
+    }
+    // Genaue Karten zuerst; aus derselben Zeit nur ein Stadtplan und ein Umgebungsblatt
+    blaetter.sort((x, y) => x.fein - y.fein);
+    const wahl = [];
+    for (const b of blaetter) {
+      if (wahl.length >= 7) break;
+      const plan = b.fein <= 10000;
+      if (wahl.some(w => Math.abs(w.jahr - b.jahr) < 12 && (w.fein <= 10000) === plan)) continue;
+      const url = (px, format) => `https://wms.kartenforum.slub-dresden.de/map/${b.nr}?` + new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: "MS", STYLES: "",
+        SRS: "EPSG:4326", BBOX: bbox(b.bild.lon, b.bild.lat, b.bild.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format});
+      b.url = url(VORSCHAU_PX, "image/jpeg"); b.druck = url(DRUCK_PX, "image/jpeg");
+      if (await abdeckung(b.url) < 0.6) continue;
+      wahl.push(b);
+    }
+    return Object.fromEntries(wahl.map(b => ["slub" + b.nr, {bild: b.url, druck: b.druck, zeit: b.wann, titel: b.name, breiteM: b.bild.breiteM,
+      epoche: b.wann.replace(/^./, c => c.toUpperCase()), link: `https://wms.kartenforum.slub-dresden.de/map/${b.nr}`,
+      text: `${b.name}${b.hand ? ", von Hand gezeichnet" : ""}. Das Blatt ${b.wann === b.jahr ? "ist auf das Jahr " + b.jahr + " datiert" : "entstand " + b.wann}${b.massstab ? ` und hat den Maßstab 1:${zahl(b.massstab)}` : ""}.`,
+      credit: "SLUB Dresden / Deutsche Fotothek, Virtuelles Kartenforum", lizenz: "CC BY-SA 4.0"}]));
+  }
+
+  // --- Farbansichten um 1895 (Photochrom-Drucke der Library of Congress), feste Liste je Ort ---
+  const FARBWORT = [[/general view/i, "Gesamtansicht"], [/market ?place/i, "Marktplatz"], [/town ?hall|rathaus/i, "Rathaus"], [/cathedral/i, "Dom"], [/church/i, "Kirche"], [/castle|schloss/i, "Schloss"],
+    [/harbou?r/i, "Hafen"], [/beach|strand/i, "Strand"], [/theat(re|er)/i, "Theater"], [/bridge/i, "Brücke"], [/station/i, "Bahnhof"], [/monument|memorial/i, "Denkmal"], [/museum/i, "Museum"]];
+  async function farbansichten(ort) {
+    const alle = await fetch("farbansichten.json").then(r => r.json());
+    return (alle[ort.slug] || []).map(([titel, nr, pfad]) => {
+      const wort = FARBWORT.find(([r]) => r.test(titel))?.[1], bild = `https://tile.loc.gov/storage-services/service/pnp/${pfad}v.jpg`;
+      return {typ: "foto", thema: "Alte Fotografien", etikett: "Farbansicht", titel: `${wort || "Ansicht"} in Farbe`, jahr: "1890–1900",
+        text: `Farbiger Photochromdruck aus den Jahren zwischen 1890 und 1900. Originaltitel: „${titel}“.`, bild, druck: bild, link: `https://www.loc.gov/item/${nr}/`, bildlink: `https://www.loc.gov/item/${nr}/`,
+        quelle: "Library of Congress, Photochrom Print Collection", lizenz: "keine bekannten Rechte (gemeinfrei)"};
+    });
+  }
+
+  // --- Denkmallisten der Länder: Kurztexte der Landesämter, Lizenz dl-de/by-2-0 bzw. ohne Bedingungen ---
+  const satz = s => s.replace(/\[§[^\]]*\]|\s*\(a\)/g, "").replace(/\s+/g, " ").trim();
+  function kuerzen(s, n = 520) {
+    if (s.length <= n) return s;
+    const t = s.slice(0, n), i = Math.max(t.lastIndexOf(". "), t.lastIndexOf("; "));
+    return i > 200 ? t.slice(0, i).replace(/[;,.]$/, "") + "." : t.replace(/[\s,;]+\S*$/, "") + " …";
+  }
+  async function denkmaeler(ort) {
+    const roh = [];
+    if (ort.land === "bw") {
+      const m = Math.min(5000, ort.breiteM), p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetFeatureInfo", LAYERS: "v_bau_kunstdenkmalpflege_kulturdenkmale", QUERY_LAYERS: "v_bau_kunstdenkmalpflege_kulturdenkmale",
+        STYLES: "", SRS: "EPSG:4326", BBOX: bbox(ort.lon, ort.lat, m), WIDTH: 101, HEIGHT: 101, X: 50, Y: 50, FORMAT: "image/png", INFO_FORMAT: "application/json", FEATURE_COUNT: 300, buffer: 50, propertyName: "objektid,info"});
+      const d = await holen(LGL_WMS + "WMS_LAD_Kulturdenkmale_Bau_Kunstdenkmalpflege?" + p);
+      for (const f of d.features || []) roh.push({text: satz(f.properties.info || ""), quelle: "Landesamt für Denkmalpflege im Regierungspräsidium Stuttgart", lizenz: "dl-de/by-2-0, Text gekürzt", link: "https://www.denkmalpflege-bw.de"});
+    } else if (ort.land === "rp") {
+      // Der Dienst liefert gefilterte Abfragen derzeit leer, deshalb ein fester Auszug (werkzeug/denkmale_rp_bauen.py)
+      const anfang = ort.name[0].toLowerCase().replace("ä", "a").replace("ö", "o").replace("ü", "u");
+      const alle = await fetch(`denkmale-rp/${anfang}.json`).then(r => r.ok ? r.json() : {});
+      for (const [text, wo] of alle[ort.name] || []) roh.push({text: satz(text), wo, quelle: "GDKE RLP, Denkmalliste", lizenz: "dl-de/by-2-0, Text gekürzt", link: "https://www.geoportal.rlp.de/spatial-objects/665"});
+    } else if (ort.land === "bb") {
+      const m = Math.min(4000, ort.fotoRadius * 1000), dLat = m / 110540, dLon = m / (111320 * Math.cos(ort.lat * Math.PI / 180));
+      const box = [ort.lat - dLat, ort.lon - dLon, ort.lat + dLat, ort.lon + dLon].map(x => x.toFixed(5)).join(",");
+      for (const art of ["Denkmal-mit-Flaechencharakter", "Baudenkmal-Punkt", "Baudenkmal-Polygon"]) {
+        const d = await holen("https://gis-bldam-brandenburg.de/ows/baudenkmale?" + new URLSearchParams({SERVICE: "WFS", VERSION: "2.0.0", REQUEST: "GetFeature", TYPENAMES: art, COUNT: 200, SRSNAME: "EPSG:4326", BBOX: box + ",urn:ogc:def:crs:EPSG::4326", OUTPUTFORMAT: "application/json; subtype=geojson; charset=utf-8"})).catch(() => ({}));
+        for (const f of d.features || []) { const e = f.properties; roh.push({text: satz(e.listentext || ""), wo: [e.ort, e.adresse].filter(Boolean).join(", "), zeit: (e.datierungen || "").replace(/^Datierung\s*/, ""), quelle: "© Denkmaldaten/BLDAM " + jahrJetzt, lizenz: "ohne Bedingungen nutzbar", link: "https://gis-bldam-brandenburg.de"}); }
+      }
+    }
+    const gut = new Map();
+    for (const r of roh) if (r.text.length >= 45 && !gut.has(r.text)) gut.set(r.text, r);
+    // Die ausführlichsten Einträge und besondere Bauten zuerst, reine Wohnhäuser zuletzt
+    const wertung = r => Math.min(600, r.text.length) - (/^(ehem\.? )?(wohn|miets?|doppel|geschäfts)/i.test(r.text) ? 350 : 0) + (/kirche|schloss|burg|rathaus|kloster|turm|mühle|bahnhof|synagoge|schule|fabrik|brücke/i.test(r.text.slice(0, 80)) ? 250 : 0);
+    return [...gut.values()].sort((a, b) => wertung(b) - wertung(a)).slice(0, 40).map(r => {
+      const gross = r.text.replace(/^./, c => c.toUpperCase()), name = r.wo && !/\d|stra(ß|ss)e|gasse|weg|platz|allee|^(am|an|auf|im|in|bei|zu|nördlich|südlich|östlich|westlich) /i.test(r.wo) ? r.wo : gross,
+        titel = name.split(/[,;:(]| bestehend aus/)[0].slice(0, 70).trim();
+      return {typ: "geschichte", thema: thema(titel, gross), etikett: "Denkmal", titel, jahr: (gross.match(/\b(1[0-9]\d\d)\b/) || [""])[0],
+        text: kuerzen(gross) + (r.wo && !gross.includes(r.wo) ? ` (${r.wo}${r.zeit ? ", " + r.zeit : ""})` : ""), quelle: r.quelle, lizenz: r.lizenz, link: r.link};
+    });
   }
 
   // Feste Kennung je Fund, damit eine gespeicherte Auswahl nach neuem Sammeln passt
@@ -419,10 +576,10 @@ const Recherche = (() => {
     for (const k of Object.keys(K)) {
       if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
-      funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : e === "dop" ? "Luftbild" : "Karte",
-        titel: e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : dienst(k, ort.land).zeit,
-        text: `${e === "hist_dop" ? "Luftbilder" : dienst(k, ort.land).titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: K[k].credit.split(",")[0], lizenz: K[k].lizenz,
-        link: K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
+      funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : /^(dop$|luftbild)/.test(e) ? "Luftbild" : "Karte",
+        titel: K[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : K[k].zeit,
+        text: K[k].text || `${K[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: k.startsWith("slub") ? K[k].credit : K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        link: K[k].link || K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
     }
     if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
       text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
@@ -431,6 +588,8 @@ const Recherche = (() => {
     await schritt("Geschichten aus KuLaDig", () => kuladig(ort));
     await schritt("Luftbilder im Landesarchiv", () => luftbilder(ort, melden));
     await schritt("Alte Fotografien (Deutsche Fotothek)", () => fotothek(ort));
+    await schritt("Farbansichten um 1895 (Library of Congress)", () => farbansichten(ort));
+    await schritt("Denkmallisten der Länder", () => denkmaeler(ort));
     await schritt("Straßennamen und ihre Herkunft", () => strassennamen(ort));
     await schritt("Geschichte aus der Wikipedia", () => wikipedia(ort));
     melden("Bildrechte prüfen");
@@ -452,9 +611,9 @@ const Recherche = (() => {
     await umschreiben(fertig, melden);
     const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
     geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
-    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: K.schmettau ? "1767 – heute" : K.tranchot ? "1801 – heute" : K.bayerisch ? "1836 – heute" : K.uraufnahme ? "1836 – heute" : K.neuaufnahme ? "1891 – heute" : K.hamburg1925 ? "1925 – heute" : K.messtisch ? "1922 – heute" : "Damals und heute",
-      titelkarte: Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
+    return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: ((k = Object.values(K).map(k => k.zeit).filter(z => /\d{4}/.test(z)).sort((a, b) => a.match(/\d{4}/)[0] - b.match(/\d{4}/)[0])[0]) => k ? `${(k.match(/^(vor|um) /) || [""])[0]}${k.match(/\d{4}/)[0]} – heute` : "Damals und heute")(),
+      titelkarte: Object.keys(K).find(k => !/^(slub|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, strassennamen, wikipedia}};
+  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, farbansichten, denkmaeler, strassennamen, wikipedia}};
 })();

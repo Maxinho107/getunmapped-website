@@ -335,9 +335,9 @@ body.am-tisch.bestellen-an{}
 .poster{position:absolute;inset:0;padding:3.2cm 3cm 2.6cm;display:flex;flex-direction:column;gap:1.6cm;background:#fbf7ef;color:#2b2a26;font-family:"EB Garamond",Georgia,serif}
 .poster header{text-align:center}
 .poster header .k{font:600 .55cm "Public Sans",sans-serif;letter-spacing:.25em;color:#9a7426;text-transform:uppercase}
-.poster h1{font-weight:500;font-size:3.6cm;line-height:1;margin:.3cm 0 .2cm}
+.poster h1{font-weight:500;font-size:3.6cm;line-height:1;margin:.3cm 0 .5cm}
 .poster header i{font-size:.95cm;color:#5b5446}
-.poster-raster{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:1cm .9cm}
+.poster-raster{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:minmax(0,1fr);gap:1cm .9cm}
 .poster figure{margin:0;display:flex;flex-direction:column;gap:.25cm;min-height:0}
 .poster figure img{width:100%;flex:1;min-height:0;object-fit:cover;display:block}
 .poster figcaption{font-size:.6cm}.poster figcaption b{font-weight:600;color:#9a7426;margin-right:.2cm}
@@ -475,7 +475,7 @@ const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zei
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 2; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 3; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -513,7 +513,10 @@ window.claude?.hot?.snapshot?.(() => ({st, filter, ansicht}));
 // Ein Produkt, ein Preis (Max 20.12.2026): PDF + Quellen, optional Poster-PDF der Karte
 const PREIS = {buch: 9.90, buchSpaeter: 14.90, poster: 4.90};
 const euro = x => x.toFixed(2).replace(".", ",") + " €";
-const EPOCHE = {schmettau: "Um 1780", bayerisch: "Um 1840", hamburg1925: "Um 1928", hamburg1960: "Um 1965", tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
+const EPOCHE = {tk25_1913: "Um 1913", tk25_1953: "Um 1953", tk25ddr: "Um 1970", tk25_90: "Um 1995", schmettau: "Um 1780", bayerisch: "Um 1840", hamburg1925: "Um 1928", hamburg1960: "Um 1965", tranchot: "Um 1810", uraufnahme: "Um 1845", neuaufnahme: "Um 1900", messtisch: "Um 1930", dop: "Heute", heute: "Heute"};
+Object.assign(EPOCHE, {tk10_1990: "Um 1990", luftbild1928: "1928", luftbild1953: "1953", luftbild1960: "Um 1960", flurkarte: "Um 1830", gemarkung: "Um 1900"});
+// Einzelblätter aus dem Kartenforum bringen Jahr und Text selbst mit
+const epocheVon = k => EPOCHE[k] || D.karten[k]?.epoche;
 
 function verlaufSvg(reihe) {
   const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
@@ -577,6 +580,10 @@ function zeigeKi() {
 
 // --- Buch: dieselbe feste Zuordnung wie auswahl_zu_bauplan.py ---
 const EPOCHE_TEXT = {
+  tk25_1913: "Die Topographische Karte 1:25.000 aus dem Jahr 1913 zeigt Wege, Häuser, Wald und Gewässer so genau wie ein Stadtplan, mit den Bahnlinien der Kaiserzeit.",
+  tk25_1953: "Die Topographische Karte 1:25.000 von 1953 zeigt den Ort kurz nach dem Zweiten Weltkrieg.",
+  tk25ddr: "Die Topographische Karte 1:25.000 der DDR zeigt den Ort zwischen 1950 und 1990, mit Neubaugebieten und Industrieflächen jener Zeit.",
+  tk25_90: "Die Topographische Karte 1:25.000 ab 1990 zeigt den Ort nach der Wende.",
   schmettau: "Das Schmettausche Kartenwerk entstand zwischen 1767 und 1787 im Maßstab 1:50.000. Die handgezeichneten Blätter zeigen Dörfer, Wege, Wälder und Gewässer vor der Industrialisierung.",
   bayerisch: "Die bayerische Landesaufnahme der Pfalz entstand zwischen 1836 und 1841. Sie zeigt Dörfer, Wege, Wälder und Weinberge vor dem Bau der Eisenbahn.",
   hamburg1925: "Die Hamburger Karte im Maßstab 1:5.000 aus den Jahren 1925 bis 1930 zeigt Straßen, Häuser und Kanäle so genau wie ein Stadtplan.",
@@ -586,6 +593,12 @@ const EPOCHE_TEXT = {
   neuaufnahme: "Die Preußische Neuaufnahme entstand zwischen 1891 und 1912. Sie zeigt Bahnlinien, Ziegeleien und das neue Netz aus geraden Feldwegen.",
   messtisch: "Das Messtischblatt im Maßstab 1:25.000 war die genaue Landkarte der ersten Hälfte des 20. Jahrhunderts. Es zeigt Wege, Häuser, Wald und Gewässer so, wie sie damals vermessen wurden.",
   dop: "Das aktuelle Luftbild der Landesvermessung, aufgenommen aus dem Flugzeug.",
+  tk10_1990: "Die Topographische Karte 1:10.000 aus den Jahren 1986 bis 2000 zeigt den Ort in der Wendezeit, fast jedes Haus ist einzeln zu sehen.",
+  luftbild1928: "Senkrecht von oben aufgenommen im Jahr 1928, zusammengesetzt aus vielen einzelnen Luftbildern.",
+  luftbild1953: "Senkrecht von oben aufgenommen im Jahr 1953, acht Jahre nach dem Kriegsende.",
+  luftbild1960: "Dieses Luftbild entstand bei Bildflügen zwischen 1952 und 1967. Es zeigt den Ort vor den großen Neubaugebieten der folgenden Jahrzehnte.",
+  flurkarte: "Die Flurkarten der württembergischen Landesvermessung entstanden zwischen 1818 und 1840 im Maßstab 1:2.500. Jedes Haus und jedes Grundstück ist einzeln gezeichnet.",
+  gemarkung: "Der badische Gemarkungsplan im Maßstab 1:10.000 zeigt in Farbe Häuser, Gärten, Wiesen, Wald und Wege.",
   heute: "Die heutige Karte des Bundesamts für Kartographie und Geodäsie zeigt denselben Ausschnitt."
 };
 const istKuladig = f => (f.quelle || "").startsWith("KuLaDig");
@@ -672,7 +685,7 @@ function seitenBauen() {
     const fs = g[t], teil = {thema: t, seiten: []};
     if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: `${ORT} in Zahlen`, kicker: "Steckbrief"})); out.push(teil); continue; }
     for (const f of fs.filter(f => f.typ === "karte")) {
-      if (EPOCHE[f.ebene]) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: EPOCHE[f.ebene], kicker: f.titel, text: EPOCHE_TEXT[f.ebene], bild: f.bild}));
+      if (epocheVon(f.ebene)) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: epocheVon(f.ebene), kicker: f.titel, text: EPOCHE_TEXT[f.ebene] || f.text, bild: f.bild}));
       else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
       else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: `Der alte Ort im heutigen ${ORT}`, kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: kartenBild("uraufnahme")}));
     }
@@ -1138,14 +1151,17 @@ async function druckStarten(knopf, B, H, dateiname) {
 }
 
 // Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
-const POSTER_NAMEN = {schmettau: ["Um 1780", "Schmettausches Kartenwerk"], bayerisch: ["Um 1840", "Bayerische Uraufnahme"], hamburg1925: ["Um 1928", "Historische Karte 1:5.000"], hamburg1960: ["Um 1965", "Historische Karte 1:5.000"], tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
-const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun"];
+const POSTER_NAMEN = {tk25_1913: ["Um 1913", "Topographische Karte"], tk25_1953: ["Um 1953", "Topographische Karte"], tk25ddr: ["Um 1970", "Karte aus der DDR-Zeit"], tk25_90: ["Um 1995", "Topographische Karte"], schmettau: ["Um 1780", "Schmettausches Kartenwerk"], bayerisch: ["Um 1840", "Bayerische Uraufnahme"], hamburg1925: ["Um 1928", "Historische Karte 1:5.000"], hamburg1960: ["Um 1965", "Historische Karte 1:5.000"], tranchot: ["Um 1810", "Tranchot-Karte"], uraufnahme: ["Um 1845", "Preußische Uraufnahme"], neuaufnahme: ["Um 1900", "Preußische Neuaufnahme"], messtisch: ["Um 1930", "Messtischblatt"], dop: ["Heute", "Luftbild"], heute: ["Heute", "Karte"]};
+const ZAHLWORT = ["Null", "Ein", "Zwei", "Drei", "Vier", "Fünf", "Sechs", "Sieben", "Acht", "Neun", "Zehn", "Elf"];
 function posterHtml() {
   const bild = k => druckUrl(kartenBild(k));
-  const liste = Object.keys(D.karten).map(k => [k, ...(POSTER_NAMEN[k] || [k.split(":")[1], "Luftbild"])]);
+  // Höchstens zehn Bilder passen neben den Text aufs Blatt: sonst gleichmäßig über die Zeit auswählen, erstes und letztes bleiben
+  const alle = Object.keys(D.karten), gezeigt = alle.length > 10 ? Array.from({length: 10}, (_, i) => alle[Math.round(i * (alle.length - 1) / 9)]) : alle;
+  const gleich = gezeigt.every(k => !D.karten[k].breiteM);
+  const liste = gezeigt.map(k => [k, ...(POSTER_NAMEN[k] || (epocheVon(k) ? [epocheVon(k), D.karten[k].titel] : [k.split(":")[1], "Luftbild"]))]);
   const kacheln = liste.map(([k, jahr, name]) => `<figure><img src="${bild(k)}" alt=""><figcaption><b>${esc(jahr)}</b> ${esc(name)}</figcaption></figure>`).join("");
   return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
-<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf denselben Ausschnitt von ${String((D.breiteM || 4400) / 1000).replace(".", ",")} Kilometern: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
+<div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf ${gleich ? `denselben Ausschnitt von ${String((D.breiteM || 4400) / 1000).replace(".", ",")} Kilometern` : "denselben Ort"}: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
 async function posterPdf(knopf) {
   const d = $("druck");
@@ -1340,7 +1356,7 @@ function ortsSuche() {
   liste.addEventListener("click", e => { const b = e.target.closest("button[data-ort]"); if (b) location.search = "?ort=" + b.dataset.ort; });
   feld.focus();
 }
-const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
+const SCHRITTE = ["Alte Karten und Luftbilder prüfen", "Zahlen und Wappen aus Wikidata", "Bauwerke, Fotos und Menschen aus dem Ort", "Geschichten aus KuLaDig", "Luftbilder im Landesarchiv", "Alte Fotografien (Deutsche Fotothek)", "Farbansichten um 1895 (Library of Congress)", "Denkmallisten der Länder", "Straßennamen und ihre Herkunft", "Geschichte aus der Wikipedia", "Bildrechte prüfen", "Texte in eigenen Worten"];
 async function liveSammeln() {
   const eintrag = (await orteLaden()).find(o => o[0] === SLUG);
   if (!eintrag) throw new Error("unbekannt");
