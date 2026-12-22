@@ -16,6 +16,8 @@ const Recherche = (() => {
     uraufnahme: {basis: WMS + "wms_nw_uraufnahme", ebene: "nw_uraufnahme_rw", format: "image/png", zeit: "1836–1850", titel: "Preußische Uraufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     neuaufnahme: {basis: WMS + "wms_nw_neuaufnahme", ebene: "nw_neuaufnahme", format: "image/png", zeit: "1891–1912", titel: "Preußische Neuaufnahme", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     messtisch: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "messtischblatt_vor_1945", format: "image/png", zeit: "1922–1945", titel: "Messtischblatt", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
+    tk25ddr: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "tk25_ddr_ausgabe_staat", format: "image/png", zeit: "1950–1990", titel: "Topographische Karte 1:25.000 (DDR)", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
+    tk25_90: {basis: "https://geodienste.sachsen.de/wms_geosn_hist/guest", ebene: "tk25_ab_1990", format: "image/png", zeit: "ab 1990", titel: "Topographische Karte 1:25.000 (ab 1990)", laender: ["sn"], credit: "GeoSN", lizenz: "dl-de/by-2-0"},
     dop: {basis: WMS + "wms_nw_dop", ebene: "nw_dop_rgb", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["nw"], credit: "Geobasis NRW", lizenz: "dl-de/zero-2-0"},
     heute: {basis: "https://sgx.geodatenzentrum.de/wms_topplus_open", ebene: "web", format: "image/jpeg", zeit: "aktuell", titel: "Karte heute", laender: "alle", credit: `© BKG ${new Date().getFullYear()}, Datenquellen: sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_topplusopen.html`, lizenz: "dl-de/by-2-0"},
   };
@@ -28,6 +30,8 @@ const Recherche = (() => {
       tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
       uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
       bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
+      tk25_1913: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1913"}, format: "image/png", zeit: "1913", titel: "Topographische Karte 1:25.000 (1913)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      tk25_1953: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1953"}, format: "image/png", zeit: "1953", titel: "Topographische Karte 1:25.000 (1953)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
       dop: {basis: RP + "rp_dop20.fcgi", ebene: "rp_dop20", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
     },
     he: {
@@ -42,7 +46,7 @@ const Recherche = (() => {
   KARTEN_LAND.hh.hamburg1925 = HAMBURG("1925-1930", "1925–1930");
   KARTEN_LAND.hh.hamburg1960 = HAMBURG("1960-1970", "1960–1970");
   KARTEN.schmettau = SCHMETTAU; KARTEN.hamburg1925 = KARTEN_LAND.hh.hamburg1925; KARTEN.hamburg1960 = KARTEN_LAND.hh.hamburg1960;
-  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch;
+  KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch; KARTEN.tk25_1913 = KARTEN_LAND.rp.tk25_1913; KARTEN.tk25_1953 = KARTEN_LAND.rp.tk25_1953;
   // Der passende Dienst für einen Schlüssel in einem Land (oder null)
   const dienst = (k, land) => {
     const e = KARTEN_LAND[land]?.[k] || KARTEN[k];
@@ -109,7 +113,7 @@ const Recherche = (() => {
   function wmsUrl(k, ort, px, format) {
     const e = k.startsWith("hist_dop:") ? {basis: WMS + "wms_nw_hist_dop", ebene: "nw_hist_dop_" + k.split(":")[1], format: "image/jpeg"} : dienst(k, ort.land);
     const p = new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap", LAYERS: e.ebene, STYLES: "", SRS: "EPSG:4326",
-      BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format});
+      BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: format || e.format, ...(e.extra || {})});
     return e.basis + "?" + p;
   }
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
@@ -379,7 +383,7 @@ const Recherche = (() => {
     if (ort.land === "nw") for (const jahre of DOP_JAHRE) for (const j of jahre) {
       if (await abdeckung(wmsUrl("hist_dop:" + j, ort, VORSCHAU_PX)) >= 0.95) { ergebnis["hist_dop:" + j] = 1; break; }
     }
-    const reihe = ["schmettau", "tranchot", "bayerisch", "uraufnahme", "neuaufnahme", "hamburg1925", "messtisch", "hamburg1960", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
+    const reihe = ["schmettau", "tranchot", "bayerisch", "uraufnahme", "tk25_1913", "neuaufnahme", "hamburg1925", "messtisch", "tk25_1953", "hamburg1960", "tk25ddr", "tk25_90", ...Object.keys(ergebnis).filter(k => k.startsWith("hist_dop")).sort(), "dop", "heute"];
     const out = {};
     for (const k of reihe) if (ergebnis[k]) {
       const jahr = k.split(":")[1], e = dienst(k, ort.land) || {};
