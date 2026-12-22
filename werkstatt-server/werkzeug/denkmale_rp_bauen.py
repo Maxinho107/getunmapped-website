@@ -27,6 +27,14 @@ for ort in list(je_ort):
     k = ort.split(" (")[0].strip()
     if k != ort and kurz[k] == 1 and orte_rp[k] == 1:
         je_ort[k] = je_ort.pop(ort)
+# und umgekehrt: "Lemberg" in der Liste heißt in der Ortssuche "Lemberg (Pfalz)"
+namen_rp = {o[1] for o in json.load(open(os.path.join(HIER, "orte-de.json"), encoding="utf-8")) if o[7] == "rp"}
+lang = collections.defaultdict(list)
+for n in namen_rp:
+    lang[n.split(" (")[0]].append(n)
+for ort in list(je_ort):
+    if ort not in namen_rp and len(lang[ort]) == 1:
+        je_ort[lang[ort][0]] = je_ort.pop(ort)
 eimer = collections.defaultdict(dict)
 for ort, eintraege in je_ort.items():
     beste = sorted(eintraege.items(), key=lambda e: -wert(e[0]))[:30]
