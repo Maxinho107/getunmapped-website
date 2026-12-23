@@ -1214,9 +1214,21 @@ async function druckFuerServer() {
 // Fertige Datei vom Server holen. Danach braucht es ein zweites Tippen: Teilen und Speichern erlauben
 // Handy-Browser nur direkt nach einer Berührung.
 const AM_HANDY = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches;
+// Opera und andere iPhone-Browser außer Safari speichern keine Datei aus der Seite heraus (Opera am 23.12.2026 geprüft).
+// Dort lädt schon der erste Tipp die Datei direkt vom Server. Safari erkennt man daran, dass hinter „Safari/…“ nichts mehr steht.
+const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const NUR_DIREKT = IPHONE && !/Version\/[\d.]+ (Mobile\/\w+ )?Safari\/[\d.]+$/.test(navigator.userAgent);
 const pdfFertig = {}, pdfLuecken = {};
 const pdfAnfrage = art => ({pdf: {id: BESTELLUNG, art, luecken: !!pdfLuecken[art], stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}});
 async function pdfHolen(knopf, art) {
+  if (NUR_DIREKT) {
+    pdfLuecken[art] = true;   // hier kann die Seite nicht nachfragen, wenn ein Bild fehlt
+    pdfDirekt(art);
+    const text = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird im neuen Tab erstellt …";
+    setTimeout(() => { knopf.disabled = false; knopf.textContent = text; }, 30000);   // gegen doppeltes Tippen
+    $("be-pdf-meldung").textContent = "Deine Datei wird in einem neuen Tab erstellt. Er bleibt meist unter einer Minute leer, dann bietet dein Browser das PDF zum Speichern an. Fehlt darin ein Bild, erstelle die Datei einfach noch einmal.";
+    return;
+  }
   const meldung = $("be-pdf-meldung"), name = knopf.dataset.name ||= knopf.textContent;
   const stand = JSON.stringify(BUCH_FELDER.map(k => st[k]));
   if (pdfFertig[art]?.stand === stand) { pdfSichern(pdfFertig[art].datei); return; }
