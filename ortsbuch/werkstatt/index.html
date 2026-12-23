@@ -417,9 +417,11 @@ body.am-tisch.bestellen-an{}
     <div id="be-fertig" class="be-fertig" hidden>
       <h2>Dein Ortsbuch ist fertig</h2>
       <p id="be-bezahlt-text">Danke für deinen Kauf. Deine Datei ist bereit.</p>
-      <button id="be-pdf" class="be-kasse">PDF speichern</button>
-      <button id="be-poster-pdf" class="be-kasse be-zweit" hidden>Poster-PDF speichern</button>
-      <p class="hinweis">Es öffnet sich der Druckdialog. Wähle dort als Ziel „Als PDF speichern“ (auf dem iPhone: Teilen, dann „In Dateien sichern“). Die Bilder kommen dabei in Druckqualität, das dauert beim ersten Mal ein paar Sekunden.</p>
+      <button id="be-pdf" class="be-kasse">PDF erstellen</button>
+      <button id="be-poster-pdf" class="be-kasse be-zweit" hidden>Poster-PDF erstellen</button>
+      <p class="hinweis" id="be-pdf-meldung" role="status">Wir setzen alle Seiten in Druckqualität zu einer Datei zusammen. Das dauert meist unter einer Minute.</p>
+      <button id="be-dialog" class="be-kasse be-zweit" hidden>Über den Druckdialog speichern</button>
+      <button id="be-direkt" class="be-kasse be-zweit" hidden>Klappt nicht? Direkt herunterladen (dauert noch einmal so lange)</button>
     </div>
   </div>
 </section>
@@ -721,7 +723,7 @@ function seitenBauen() {
     for (const f of fs.filter(f => f.typ === "karte")) {
       if (epocheVon(f.ebene)) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: epocheVon(f.ebene), kicker: f.titel, text: EPOCHE_TEXT[f.ebene] || f.text, bild: f.bild}));
       else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
-      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: `Der alte Ort im heutigen ${ORT}`, kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Rot liegt darüber das heutige Straßennetz, grau stehen die heutigen Gebäude.", bild: kartenBild("uraufnahme")}));
+      else teil.seiten.push(mitText({art: "ueberlagerung", key: "ueberlagerung", funde: [f], n: 2, titel: `Der alte Ort im heutigen ${ORT}`, kicker: "Damals und heute", text: "Die Karte zeigt den Ort um 1845. Wer genau hinsieht, findet darin Straßen und Wege, die es heute noch gibt.", bild: kartenBild("uraufnahme")}));
     }
     const gesch = fs.filter(f => f.typ === "geschichte" || f.typ === "kopf");
     const teile = listenSeiten(t, gesch);
@@ -1130,9 +1132,9 @@ function fliegen(von, id) {
 }
 
 
-// --- Druckfassung: jede Seite im Endformat mit 3 mm Beschnitt, gespeichert über den Druckdialog ---
+// --- Druckfassung: jede Seite im Endformat mit 3 mm Beschnitt ---
 const BESCHNITT = 0.3; // cm je Seite
-async function druckenPdf(knopf) {
+function buchDruck() {
   const f = format(), B = f.b + 2 * BESCHNITT, H = f.h + 2 * BESCHNITT;
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
@@ -1145,7 +1147,7 @@ async function druckenPdf(knopf) {
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
-  await druckStarten(knopf, B, H, `Ortsbuch ${ORT} (${f.name})`);
+  return [B, H, `Ortsbuch ${ORT} (${f.name})`];
 }
 
 // Druckfassung eines Bildes: vorbereitete Orte haben img/druck/, live gesammelte Bilder kommen
@@ -1163,19 +1165,30 @@ function druckUrl(u) {
   return u.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
 }
 
-// Gemeinsamer Ablauf: Seitengröße setzen, Druckbilder abwarten, Druckdialog öffnen
-async function druckStarten(knopf, B, H, dateiname) {
-  const d = $("druck");
+// Gemeinsamer Ablauf: Seiten bauen, Seitengröße setzen, alle Bilder laden und dekodieren.
+// Die Hintergrundbilder bleiben bis nach dem Druck im Speicher (druckBilder), sonst fehlen große Karten.
+async function druckVorbereiten(art) {
+  const [B, H, dateiname] = art === "poster" ? posterDruck() : buchDruck(), d = $("druck");
   let st0 = document.getElementById("druck-seitenstil");
   if (!st0) { st0 = document.createElement("style"); st0.id = "druck-seitenstil"; document.head.appendChild(st0); }
   st0.textContent = `@page{size:${B}cm ${H}cm;margin:0} .druck-seite{width:${B}cm;height:${H}cm}`;
-  const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
   const hg = [...new Set([...d.innerHTML.matchAll(/url\(['"]?([^"')]+)/g)].map(m => m[1].replace(/&amp;/g, "&")))];
-  // Alle Bilder laden und dekodieren, bevor der Druckdialog kommt. Die Hintergrundbilder bleiben
-  // bis nach dem Druck im Speicher (druckBilder), sonst fehlen große Karten in der Vorschau.
   window.druckBilder = hg.map(u => { const i = new Image(); i.src = u; return i; });
-  await Promise.all([...d.querySelectorAll("img"), ...window.druckBilder].map(i => (i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; })).then(() => i.decode?.().catch(() => {}))));
+  const da = i => i.complete ? Promise.resolve() : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 25000); });
+  const fehlend = await Promise.all([...d.querySelectorAll("img"), ...window.druckBilder].map(async i => {
+    await da(i);
+    if (!i.naturalWidth) { await new Promise(r => setTimeout(r, 1500)); const u = i.src; i.src = ""; i.src = u; await da(i); }   // Kartendienste setzen manchmal kurz aus
+    await i.decode?.().catch(() => {});
+    return i.naturalWidth ? null : i.src;
+  }));
   await document.fonts?.ready;
+  return {dateiname, fehlend: fehlend.filter(Boolean)};
+}
+
+// Weg über den Druckdialog (nur am Rechner: Handy-Browser öffnen ihn oft nicht)
+async function druckDialog(knopf, art) {
+  const alt = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird vorbereitet …";
+  const {dateiname} = await druckVorbereiten(art);
   const titel = document.title; document.title = dateiname;
   document.body.classList.add("druckt");
   setTimeout(() => {
@@ -1183,6 +1196,64 @@ async function druckStarten(knopf, B, H, dateiname) {
     document.title = titel; document.body.classList.remove("druckt");
     knopf.disabled = false; knopf.textContent = alt;
   }, 50);
+}
+
+// Druckmodus für den Server (werkstatt-server/src/pdf.js): Seite im Druckzustand stehen lassen und Bescheid geben.
+// Fehlt ein Bild, bleibt das Blatt leer: An der winzigen Datei erkennt pdfHolen das und fragt beim zweiten Mal
+// mit luecken=1. Dann kommt das Buch auch ohne dieses Bild, sonst käme der Käufer nie an seine Datei.
+const DRUCKMODUS = (new URLSearchParams(location.search).get("druck") || "").replace(/[^a-z]/g, "");
+async function druckFuerServer() {
+  await document.fonts?.ready; await new Promise(r => setTimeout(r, 300)); messCache.clear();
+  const {fehlend, dateiname} = await druckVorbereiten(DRUCKMODUS);
+  const abbruch = fehlend.length && !new URLSearchParams(location.search).get("luecken");
+  if (abbruch) { console.warn("Bilder fehlen", fehlend); $("druck").innerHTML = ""; }
+  document.title = dateiname; document.body.classList.add("druckt");
+  document.documentElement.dataset.druck = abbruch ? "fehlt" : "fertig";
+}
+
+// Fertige Datei vom Server holen. Danach braucht es ein zweites Tippen: Teilen und Speichern erlauben
+// Handy-Browser nur direkt nach einer Berührung.
+const AM_HANDY = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-pointer:fine)").matches;
+const pdfFertig = {}, pdfLuecken = {};
+const pdfAnfrage = art => ({pdf: {id: BESTELLUNG, art, luecken: !!pdfLuecken[art], stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}});
+async function pdfHolen(knopf, art) {
+  const meldung = $("be-pdf-meldung"), name = knopf.dataset.name ||= knopf.textContent;
+  const stand = JSON.stringify(BUCH_FELDER.map(k => st[k]));
+  if (pdfFertig[art]?.stand === stand) { pdfSichern(pdfFertig[art].datei); return; }
+  knopf.disabled = true; $("be-dialog").hidden = true;
+  const start = Date.now(), uhr = setInterval(() => { knopf.textContent = `Wird erstellt … ${Math.round((Date.now() - start) / 1000)} s`; }, 1000);
+  knopf.textContent = "Wird erstellt …"; meldung.textContent = "Das dauert meist unter einer Minute. Bitte lass die Seite so lange offen.";
+  try {
+    const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(pdfAnfrage(art))});
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).fehler);
+    const inhalt = await res.blob();
+    if (inhalt.size < 20000) { pdfLuecken[art] = true; throw new Error("Ein Archiv hat gerade nicht alle Bilder geliefert. Beim nächsten Versuch bekommst du die Datei auch dann, wenn ein Bild fehlt."); }
+    const dateiname = `${art === "poster" ? "Poster" : "Ortsbuch"} ${ORT}.pdf`.replace(/[\\/:*?"<>|]/g, "-");
+    pdfFertig[art] = {stand, datei: new File([inhalt], dateiname, {type: "application/pdf"})};
+    knopf.textContent = `${art === "poster" ? "Poster-PDF" : "PDF"} speichern (${(inhalt.size / 1048576).toFixed(1).replace(".", ",")} MB)`;
+    meldung.textContent = AM_HANDY ? "Deine Datei ist fertig. Tippe auf den Knopf und wähle „In Dateien sichern“ oder eine App deiner Wahl." : "Deine Datei ist fertig und liegt gleich in deinen Downloads.";
+    if (AM_HANDY) { $("be-direkt").hidden = false; $("be-direkt").dataset.art = art; } else pdfSichern(pdfFertig[art].datei);
+  } catch (e) {
+    knopf.textContent = name;
+    const grund = e instanceof TypeError || !e.message ? "Die Verbindung ist abgebrochen." : e.message;
+    meldung.textContent = `${grund} ${AM_HANDY ? "Versuch es gleich noch einmal oder öffne den Link aus deiner E-Mail am Computer." : "Versuch es gleich noch einmal oder nimm den Druckdialog."}`;
+    if (!AM_HANDY) { $("be-dialog").hidden = false; $("be-dialog").dataset.art = art; }
+  } finally { clearInterval(uhr); knopf.disabled = false; }
+}
+// Notweg für Browser, die weder Teilen noch Speichern aus der Seite heraus können: Der Server liefert die Datei
+// als gewöhnlichen Download, das kann jeder Browser.
+function pdfDirekt(art) {
+  const f = document.createElement("form"), i = document.createElement("input");
+  Object.assign(f, {method: "POST", action: SERVER, target: "_blank", hidden: true});
+  i.name = "anfrage"; i.value = JSON.stringify(pdfAnfrage(art)); f.appendChild(i); document.body.appendChild(f); f.submit(); setTimeout(() => f.remove(), 5000);
+}
+async function pdfSichern(datei) {
+  if (AM_HANDY && navigator.canShare?.({files: [datei]})) {
+    try { await navigator.share({files: [datei]}); return; } catch (e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a"), url = URL.createObjectURL(datei);
+  a.href = url; a.download = datei.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 // Poster-PDF der Karte: alle Karten durch die Zeit auf einem Blatt, A2 hoch mit 3 mm Beschnitt
@@ -1198,11 +1269,11 @@ function posterHtml() {
   return `<div class="poster"><header><div class="k">${esc(D.zeitraum || "1801 – heute")}</div><h1>${esc(ORT)}</h1><i>${esc(st.untertitel)}</i></header>
 <div class="poster-raster">${kacheln}<div class="poster-text"><p>${ZAHLWORT[liste.length] || liste.length} Blicke auf ${gleich ? `denselben Ausschnitt von ${((D.breiteM || 4400) / 1000).toFixed(1).replace(".", ",")} Kilometern` : "denselben Ort"}: ${D.karten.tranchot ? "von der ersten genauen Karte des Rheinlands bis zum Luftbild von heute" : "von der ältesten Karte bis heute"}.</p><small>Karten und Luftbilder: ${esc([...new Set(Object.values(D.karten).map(k => `${k.credit || "Geobasis NRW"}, ${k.lizenz || "dl-de/zero-2-0"}`))].join("; "))}</small><img src="img/logo-papier.svg" alt="Unmapped" class="poster-logo"></div></div></div>`;
 }
-async function posterPdf(knopf) {
+function posterDruck() {
   const d = $("druck");
   d.style.removeProperty("--pw");
   d.innerHTML = `<div class="druck-seite"><div class="druck-in">${posterHtml()}</div></div>`;
-  await druckStarten(knopf, 42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, `Poster ${ORT} (A2)`);
+  return [42 + 2 * BESCHNITT, 59.4 + 2 * BESCHNITT, `Poster ${ORT} (A2)`];
 }
 
 function zeigeBestellen() {
@@ -1327,8 +1398,10 @@ document.addEventListener("click", e => {
   if (b.id === "be-kasse") { kasseStarten(b); return; }
   if (b.id === "at-undo") { verlaufGehen(-1); return; }
   if (b.id === "at-redo") { verlaufGehen(1); return; }
-  if (b.id === "be-pdf") { druckenPdf(b); return; }
-  if (b.id === "be-poster-pdf") { posterPdf(b); return; }
+  if (b.id === "be-pdf") { pdfHolen(b, "buch"); return; }
+  if (b.id === "be-poster-pdf") { pdfHolen(b, "poster"); return; }
+  if (b.id === "be-direkt") { pdfDirekt(b.dataset.art || "buch"); return; }
+  if (b.id === "be-dialog") { druckDialog(b, b.dataset.art || "buch"); return; }
   if (b.id === "at-inhalt") { zeigeInhalt(); $("inhalt").hidden = false; return; }
   if (b.id === "inhalt-zu") { $("inhalt").hidden = true; return; }
   if (b.dataset.sprung) { if (b.dataset.bearbeiten) oeffneSeite(b.dataset.sprung); else springe(b.dataset.sprung); return; }
@@ -1448,6 +1521,10 @@ async function bestellungVorbereiten() {
   BEZAHLT = a;
   try { localStorage.setItem(KEY, JSON.stringify({...a.stand, poster: a.poster, chat: [], api: []})); } catch {}
   Object.assign(st, a.stand, {poster: a.poster});
+  if (DRUCKMODUS) {   // der Server reicht den Stand vom Bildschirm des Käufers hinter dem # durch
+    const s = location.hash.match(/^#stand=([\w-]+)$/);
+    if (s) Object.assign(st, JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))), {poster: a.poster});
+  }
   if (a.ortsfunde) { try { localStorage.setItem("ortsbuch-funde-" + SLUG, JSON.stringify({stand: RECHERCHE_STAND, daten: a.ortsfunde})); } catch {} }
   zugangSetzen({code: a.code, bis: a.bis});
   ansicht = "bestellen";
@@ -1465,6 +1542,7 @@ else (BESTELLUNG ? bestellungVorbereiten() : Promise.resolve()).then(datenHolen)
   $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
   const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } formatSetzen(); alles(); document.fonts?.ready.then(() => { messCache.clear(); alles(); }); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+  if (DRUCKMODUS && BEZAHLT) return druckFuerServer();
 }).catch(e => {
   if (e?.message === "unbekannt") { location.search = ""; return; }
   if (e?.message === "bestellung_unbekannt" || e?.message === "bestellung_offen") {

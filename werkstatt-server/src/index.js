@@ -4,6 +4,7 @@ import { sonderseiten } from "./sonderseiten.js";
 import { karte } from "./karte.js";
 export { Ablage } from "./ablage.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
+import { pdfErzeugen } from "./pdf.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
 // Die Seite schickt nur den Gesprächsverlauf. Modell, Auftrag (system) und Werkzeuge
@@ -100,7 +101,10 @@ export default {
     const roh = await request.text();
     if (roh.length > MAX_KASSE_BYTES) return fehler(413, "Die Anfrage ist zu groß.", kopf);
     let daten;
-    try { daten = JSON.parse(roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+    // Der direkte Download kommt aus einem gewöhnlichen Formular (Feld „anfrage“)
+    const formular = (request.headers.get("Content-Type") || "").startsWith("application/x-www-form-urlencoded");
+    try { daten = JSON.parse(formular ? new URLSearchParams(roh).get("anfrage") : roh); } catch { return fehler(400, "Ungültige Anfrage", kopf); }
+    if (!daten || typeof daten !== "object") return fehler(400, "Ungültige Anfrage", kopf);
 
     // Kasse: Bestellung starten und nach der Zahlung abholen
     if (daten.kasse !== undefined || daten.abholen !== undefined) {
@@ -113,6 +117,14 @@ export default {
         console.error("Kasse", e.message);
         return fehler(503, "Die Kasse ist gerade nicht erreichbar. Bitte versuche es später noch einmal.", kopf);
       }
+    }
+    // Fertige PDF-Datei einer bezahlten Bestellung
+    if (daten.pdf !== undefined) {
+      const ipP = request.headers.get("CF-Connecting-IP") || "unbekannt";
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "d:" + ipP })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      const r = await pdfErzeugen(daten.pdf, env);
+      if (r.pdf) return new Response(r.pdf, { headers: { ...kopf, "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="Ortsbuch.pdf"; filename*=UTF-8''${encodeURIComponent(r.name)}` } });
+      return fehler(r.status, r.daten.fehler, kopf);
     }
     if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
 
