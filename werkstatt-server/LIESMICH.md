@@ -41,15 +41,16 @@ Begrenzung: 150 Abfragen pro Minute und IP (`RECHERCHE`).
 (älteste Ausgabe, um 1970, um 1992). Das Amt bietet die Blätter nur als PDF an. `src/karte.js` holt daraus das Bild,
 schneidet es mit Cloudflare Images zu (Binding `IMAGES`) und setzt es über Blattgrenzen zusammen. Kein eigener Speicher nötig.
 
-- Kostenloser Tarif: 5.000 Umwandlungen im Monat. Vorschauen liegen im KV, jeder Ort zählt also nur einmal.
+- Kostenloser Tarif: 5.000 Umwandlungen im Monat. Vorschauen liegen im Zwischenspeicher, jeder Ort zählt also nur einmal.
   Ist die Grenze erreicht, fehlen neue Bayern-Karten bis zum Monatsende, es entstehen keine Kosten.
 - Blattliste neu bauen: `python3 werkzeug/karten_by_bauen.py /tmp/by.jsonl`, Ortsansichten von Wening: `python3 werkzeug/wening_bauen.py`.
 
-Optional, aber empfohlen: ein KV-Speicher als Zwischenspeicher, damit jeder Ort nur einmal gesammelt
-und jeder Text nur einmal neu formuliert wird.
-1. Cloudflare-Dashboard → Storage & Databases → KV → Create, Name `ortsbuch-funde`.
-2. Die angezeigte id in `wrangler.toml` beim auskommentierten Block `[[kv_namespaces]]` eintragen
-   (Binding `FUNDE`) und die Zeilen einkommentieren. Ohne KV läuft alles, nur ohne Zwischenspeicher.
+Zwischenspeicher: Jeder Ort wird nur einmal gesammelt und jeder Text nur einmal neu formuliert. Er liegt in
+Durable Objects (`src/speicher.js`, `src/ablage.js`), Cloudflare legt ihn beim Deploy selbst an, einzurichten ist nichts.
+- Kostenlos sind 100.000 Speicherungen am Tag, ein neuer Ort braucht 50 bis 110.
+- In den KV-Speicher `ortsbuch-funde` wird nicht mehr geschrieben, nur noch gelesen, bis seine Einträge abgelaufen sind.
+  KV erlaubt kostenlos nur 1.000 Speicherungen am Tag für das ganze Konto, und die braucht die Kasse für Bestellungen.
+- Ist der Zwischenspeicher voll oder gestört, sammelt die Werkstatt neu, sie fällt nicht aus.
 
 ## Sonderseiten per KI
 

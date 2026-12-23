@@ -2,6 +2,7 @@ import { codePruefen } from "./zugang.js";
 import { holen, umschreiben } from "./recherche.js";
 import { sonderseiten } from "./sonderseiten.js";
 import { karte } from "./karte.js";
+export { Ablage } from "./ablage.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
 // KI-Server der Ortsbuch-Werkstatt (getunmapped.de/ortsbuch/werkstatt/).
 //
@@ -105,15 +106,21 @@ export default {
     if (daten.kasse !== undefined || daten.abholen !== undefined) {
       const ipK = request.headers.get("CF-Connecting-IP") || "unbekannt";
       if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "k:" + ipK })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
-      const r = daten.kasse !== undefined ? await kasseStarten(daten, env, herkunft) : await abholen(daten.abholen, env);
-      return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+      try {
+        const r = daten.kasse !== undefined ? await kasseStarten(daten, env, herkunft) : await abholen(daten.abholen, env);
+        return new Response(JSON.stringify(r.daten), { status: r.status, headers: { ...kopf, "Content-Type": "application/json" } });
+      } catch (e) {   // z. B. Tageslimit des Bestellspeichers erreicht: Es wurde noch nichts abgebucht
+        console.error("Kasse", e.message);
+        return fehler(503, "Die Kasse ist gerade nicht erreichbar. Bitte versuche es später noch einmal.", kopf);
+      }
     }
     if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
 
     // Live-Recherche: Datenabfragen an feste offene Quellen und KuLaDig-Texte neu formulieren
     const ip0 = request.headers.get("CF-Connecting-IP") || "unbekannt";
     if (daten.holen !== undefined || daten.umschreiben !== undefined || daten.sonderseiten !== undefined) {
-      if (env.RECHERCHE && !(await env.RECHERCHE.limit({ key: "r:" + ip0 })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      const grenze = daten.holen !== undefined ? env.ARCHIVE : env.RECHERCHE;
+      if (grenze && !(await grenze.limit({ key: "r:" + ip0 })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
       if (daten.holen !== undefined) {
         const r = await holen(daten.holen, env);
         return new Response(r.text, { status: r.status, headers: { ...kopf, "Content-Type": r.typ || "text/plain; charset=utf-8" } });

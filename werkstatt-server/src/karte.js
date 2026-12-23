@@ -3,8 +3,9 @@
 // Das Amt stellt die Blätter nur als PDF bereit, in jedem steckt genau ein JPEG. karten-by.json kennt je Blatt
 // dessen Lage in der Datei und die vier Ecken des Kartenrahmens im Bild. So holt dieser Server nur das JPEG,
 // schneidet den gewünschten Ausschnitt mit Cloudflare Images heraus und setzt ihn über Blattgrenzen zusammen.
-// Eigener Speicher für die Blätter ist nicht nötig, fertige Vorschauen liegen im KV-Speicher FUNDE.
+// Eigener Speicher für die Blätter ist nicht nötig, fertige Vorschauen liegen im Zwischenspeicher (speicher.js).
 import BLAETTER from "./karten-by.json" with { type: "json" };
+import { speicher } from "./speicher.js";
 
 const PDF = "https://geodaten.bayern.de/odd/m/3/daten/historischekarten/tk25/daten/";
 // Weiße Grundflächen (PNG) in den beiden erlaubten Größen: Vorschau und Druck
@@ -76,14 +77,14 @@ export async function karte(url, env) {
   const teile = plan(BLAETTER, +epoche, lat, lon, m, px);
   if (!teile.length) return fehler(404, "Kein Blatt an dieser Stelle");
   const k = `karte1:by:${epoche}:${lat.toFixed(4)}:${lon.toFixed(4)}:${Math.round(m)}:${px}`;
-  const merken = env.FUNDE && px === 640;
-  const alt = merken ? await env.FUNDE.get(k, "arrayBuffer") : null;
+  const merken = px === 640;
+  const alt = merken ? await speicher(env).lesen(k, true) : null;
   if (alt) return { status: 200, bild: alt };
   try {
     const r = await bauen(env, teile, px).catch((e) => { console.warn("Karte, zweiter Versuch", k, e.message); return bauen(env, teile, px); });
     if (!merken) return { status: 200, bild: r.body };
     const bild = await r.arrayBuffer();
-    await env.FUNDE.put(k, bild, { expirationTtl: HALTBAR }).catch(() => {});
+    await speicher(env).merken(k, bild, HALTBAR);
     return { status: 200, bild };
   } catch (e) {
     console.warn("Karte", k, e.message);
