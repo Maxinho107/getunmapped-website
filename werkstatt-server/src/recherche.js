@@ -19,7 +19,7 @@ const ERLAUBT = [
 ];
 const MAX_ANTWORT = 3_000_000;
 const HALTBAR = 30 * 24 * 3600; // Sekunden im Zwischenspeicher
-const UA = { "User-Agent": "UnmappedOrtsbuch/0.1 (https://getunmapped.de)" };
+export const UA = { "User-Agent": "UnmappedOrtsbuch/0.1 (https://getunmapped.de)" };
 
 async function schluessel(text) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

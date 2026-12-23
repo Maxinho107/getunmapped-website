@@ -2,6 +2,7 @@ import { codePruefen } from "./zugang.js";
 import { holen, umschreiben } from "./recherche.js";
 import { sonderseiten } from "./sonderseiten.js";
 import { karte } from "./karte.js";
+import { reichskarte } from "./reichskarte.js";
 export { Ablage } from "./ablage.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
 import { pdfErzeugen } from "./pdf.js";
@@ -86,7 +87,7 @@ async function kartenbild(request, env, herkunft) {
   if (!(env.ERLAUBTE_SEITEN || "").split(",").some((s) => s.trim() === seite)) return fehler(403, "Diese Seite darf die Karten nicht benutzen.", bildKopf);
   const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
   if (env.KARTEN && !(await env.KARTEN.limit({ key: "b:" + ip })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", bildKopf);
-  const r = await karte(new URL(request.url), env);
+  const url = new URL(request.url), r = await (url.pathname.startsWith("/karte/reich/") ? reichskarte : karte)(url, env);
   if (r.status !== 200) return fehler(r.status, r.text, bildKopf);
   return new Response(r.bild, { headers: { ...bildKopf, "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=2592000" } });
 }
