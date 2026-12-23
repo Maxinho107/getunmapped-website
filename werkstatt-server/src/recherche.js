@@ -1,7 +1,9 @@
 // Live-Recherche: Der Browser fragt offene Quellen über diesen Server ab.
 // So sehen die Archive nicht die IP des Nutzers, und Ergebnisse lassen sich je Ort
-// zwischenspeichern (wenn ein KV-Speicher FUNDE gebunden ist, sonst ohne Speicher).
+// zwischenspeichern (speicher.js).
 // Nur feste Quellen sind erlaubt, damit niemand den Server als offenen Proxy benutzt.
+
+import { speicher } from "./speicher.js";
 
 const ERLAUBT = [
   /^https:\/\/query\.wikidata\.org\/sparql\?/,
@@ -30,7 +32,7 @@ const brauchbar = (url, text) => !url.includes("overpass") || (text.trimStart().
 export async function holen(url, env) {
   if (typeof url !== "string" || url.length > 8000 || !ERLAUBT.some((r) => r.test(url))) return { status: 400, text: "Quelle nicht erlaubt" };
   const k = "q:" + (await schluessel(url));
-  const alt = env.FUNDE ? await env.FUNDE.get(k) : null;
+  const alt = await speicher(env).lesen(k);
   if (alt && brauchbar(url, alt)) return { status: 200, text: alt, typ: url.endsWith(".xml") ? "application/xml" : "application/json" };
   const r = await fetch(url, { headers: { ...UA, Accept: url.includes("sparql") ? "application/sparql-results+json" : "*/*" }, signal: AbortSignal.timeout(url.includes("overpass") ? 12000 : 60000) }).catch(() => null);
   if (!r) return { status: 502, text: "Quelle antwortet nicht" };
@@ -38,7 +40,7 @@ export async function holen(url, env) {
   if (!r.ok) return { status: r.status === 429 ? 429 : 502, text: "Quelle antwortet " + r.status };
   if (!brauchbar(url, text)) return { status: 502, text: "Quelle liefert keine Daten" };
   if (text.length > MAX_ANTWORT) return { status: 413, text: "Antwort zu groß" };
-  if (env.FUNDE) await env.FUNDE.put(k, text, { expirationTtl: HALTBAR }).catch(() => {});
+  await speicher(env).merken(k, text, HALTBAR);
   return { status: 200, text, typ: r.headers.get("Content-Type") || "application/json" };
 }
 
@@ -55,7 +57,7 @@ export async function umschreiben(liste, env, client, modell) {
   const texte = {}, offen = [];
   for (const e of liste) {
     if (!e || !/^[\w.:-]{1,80}$/.test(String(e.id)) || typeof e.text !== "string") return { status: 400, daten: { fehler: "Ungültiger Eintrag" } };
-    const alt = env.FUNDE ? await env.FUNDE.get("t:" + e.id) : null;
+    const alt = await speicher(env).lesen("t:" + e.id);
     if (alt) texte[e.id] = alt; else offen.push({ id: String(e.id), titel: String(e.titel || "").slice(0, 200), text: e.text.slice(0, 1300) });
   }
   if (offen.length) {
@@ -71,7 +73,7 @@ export async function umschreiben(liste, env, client, modell) {
       const t = typeof neu[e.id] === "string" ? neu[e.id].trim() : "";
       if (t.length < 20 || t.length > 900) continue;
       texte[e.id] = t;
-      if (env.FUNDE) await env.FUNDE.put("t:" + e.id, t, { expirationTtl: 365 * 24 * 3600 }).catch(() => {});
+      await speicher(env).merken("t:" + e.id, t, 365 * 24 * 3600);
     }
   }
   return { status: 200, daten: { texte } };

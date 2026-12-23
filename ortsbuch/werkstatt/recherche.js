@@ -437,8 +437,9 @@ const Recherche = (() => {
   // Bildlizenzen über die Commons-API. Ohne geklärte Lizenz kommt ein Foto nicht in die Kiste.
   async function lizenzen(dateien) {
     const out = {}, liste = [...new Set(dateien)];
-    for (let i = 0; i < liste.length; i += 40) {
-      const titel = liste.slice(i, i + 40).map(d => "File:" + d).join("|");
+    const pakete = Array.from({length: Math.ceil(liste.length / 40)}, (_, i) => liste.slice(i * 40, i * 40 + 40));
+    const naechstes = async () => { for (let paket; (paket = pakete.shift());) {
+      const titel = paket.map(d => "File:" + d).join("|");
       const d = await holen("https://commons.wikimedia.org/w/api.php?" + new URLSearchParams({action: "query", format: "json", prop: "imageinfo",
         iiprop: "extmetadata", iiextmetadatafilter: "Artist|LicenseShortName", titles: titel})).catch(() => null);
       const norm = Object.fromEntries((d?.query?.normalized || []).map(n => [n.to, n.from]));
@@ -448,7 +449,8 @@ const Recherche = (() => {
         const name = (norm[s.title] || s.title).replace(/^File:/, "");
         out[name] = out[name.replace(/_/g, " ")] = {urheber, lizenz: m.LicenseShortName.value};
       }
-    }
+    }};
+    await Promise.all([naechstes(), naechstes(), naechstes()]);
     return out;
   }
 
@@ -681,9 +683,32 @@ const Recherche = (() => {
     const ort = {slug, name, lat, lon, q, land, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
       fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
     const funde = [];
-    const schritt = async (text, f) => { melden(text); try { const neu = await f(); funde.push(...neu); return neu; } catch (e) { console.warn(text, e); return []; } };
+    // Die Schritte laufen in mehreren Reihen gleichzeitig, das spart beim ersten Sammeln viel Wartezeit. Alles, was Wikidata
+    // fragt, bleibt in einer Reihe: Der Dienst lässt nur wenige Abfragen auf einmal zu. Die Reihenfolge der Quellen bleibt fest.
+    const schritt = async (text, f) => { melden(text); try { return await f(); } catch (e) { console.warn(text, e); return []; } finally { melden(text, true); } };
+    const reihe = async schritte => { const out = []; for (const [text, f] of schritte) out.push(await schritt(text, f)); return out; };
+    const nachWikidata = reihe([
+      ["Zahlen und Wappen aus Wikidata", () => steckbrief(ort)],
+      ["Bauwerke, Fotos und Menschen aus dem Ort", () => wikidata(ort)],
+      ["Straßennamen und ihre Herkunft", () => strassennamen(ort)],
+    ]);
+    const nachKuladig = schritt("Geschichten aus KuLaDig", () => kuladig(ort));
+    const nachArchiven = reihe([
+      ["Luftbilder im Landesarchiv", () => luftbilder(ort, melden)],
+      ["Alte Fotografien (Deutsche Fotothek)", () => fotothek(ort)],
+    ]);
+    const nachListen = reihe([
+      ["Geschichte aus der Wikipedia", () => wikipedia(ort)],
+      ["Farbansichten um 1895 (Library of Congress)", () => farbansichten(ort)],
+      ["Ortsansichten von Michael Wening", () => wening(ort)],
+      ["Denkmallisten der Länder", () => denkmaeler(ort)],
+    ]);
+    // Nur Funde aus Wikidata haben Bilder von Wikimedia Commons, nur KuLaDig und Wikipedia brauchen neue Texte
+    const nachRechten = nachWikidata.then(r => schritt("Bildrechte prüfen", () => lizenzen(r.flat().filter(f => f.commons).map(f => f.commons))));
+    const nachTexten = Promise.all([nachKuladig, nachListen]).then(([k, [w]]) => schritt("Texte in eigenen Worten", () => umschreiben([...k, ...w], melden)));
     melden("Alte Karten und Luftbilder prüfen");
     const K = await karten(ort);
+    melden("Alte Karten und Luftbilder prüfen", true);
     for (const k of Object.keys(K)) {
       if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
@@ -694,18 +719,11 @@ const Recherche = (() => {
     }
     if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
       text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
-    await schritt("Zahlen und Wappen aus Wikidata", () => steckbrief(ort));
-    await schritt("Bauwerke, Fotos und Menschen aus dem Ort", () => wikidata(ort));
-    await schritt("Geschichten aus KuLaDig", () => kuladig(ort));
-    await schritt("Luftbilder im Landesarchiv", () => luftbilder(ort, melden));
-    await schritt("Alte Fotografien (Deutsche Fotothek)", () => fotothek(ort));
-    await schritt("Farbansichten um 1895 (Library of Congress)", () => farbansichten(ort));
-    await schritt("Ortsansichten von Michael Wening", () => wening(ort));
-    await schritt("Denkmallisten der Länder", () => denkmaeler(ort));
-    await schritt("Straßennamen und ihre Herkunft", () => strassennamen(ort));
-    await schritt("Geschichte aus der Wikipedia", () => wikipedia(ort));
-    melden("Bildrechte prüfen");
-    const L = await lizenzen(funde.filter(f => f.commons).map(f => f.commons)).catch(() => ({}));
+    const [zahlen, bauwerke, strassen] = await nachWikidata, kulturlandschaft = await nachKuladig;
+    const [archivbilder, fotografien] = await nachArchiven, [wikitexte, farbig, stiche, denkmale] = await nachListen;
+    funde.push(...zahlen, ...bauwerke, ...kulturlandschaft, ...archivbilder, ...fotografien, ...farbig, ...stiche, ...denkmale, ...strassen, ...wikitexte);
+    const L = await nachRechten;
+    await nachTexten;
     const fertig = [];
     for (const f of funde) {
       if (f.commons) {
@@ -720,7 +738,6 @@ const Recherche = (() => {
       f.id = fundId(f);
       fertig.push(f);
     }
-    await umschreiben(fertig, melden);
     const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
     geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
     return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: ((k = Object.values(K).map(k => k.zeit).filter(z => /\d{4}/.test(z)).sort((a, b) => a.match(/\d{4}/)[0] - b.match(/\d{4}/)[0])[0]) => k ? `${(k.match(/^(vor|um) /) || [""])[0]}${k.match(/\d{4}/)[0]} – heute` : "Damals und heute")(),

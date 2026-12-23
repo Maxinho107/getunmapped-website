@@ -32,7 +32,7 @@ test("Karte: holt nur das JPEG, setzt zusammen und merkt sich die Vorschau", asy
   const geholt = [], gemalt = [], kv = new Map();
   globalThis.fetch = async (url, opt) => { geholt.push([url, opt.headers.Range]); return new Response("jpg", { status: 206 }); };
   const griff = () => ({ transform() { return this; }, draw(_, o) { gemalt.push(o); return this; }, output: async () => ({ response: () => new Response("bild") }) });
-  const env = { IMAGES: { input: griff }, FUNDE: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } } };
+  const env = { IMAGES: { input: griff }, ABLAGE: { getByName: () => ({ lesen: async (k) => kv.get(k) ?? null, merken: async (k, v) => { kv.set(k, v); } }) } };
   const url = new URL("https://x.de/karte/by/0?lat=48.1374&lon=11.5755&m=7000&px=640");
   const r = await karte(url, env);
   assert.equal(r.status, 200);

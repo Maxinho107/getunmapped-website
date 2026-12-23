@@ -1395,11 +1395,13 @@ async function liveSammeln() {
   document.body.classList.add("suchmodus"); $("v-sammeln").hidden = false;
   $("sa-titel").textContent = `Wir sammeln für ${eintrag[1]}`; document.title = `Ortsbuch-Werkstatt ${eintrag[1]}`;
   $("sa-schritte").innerHTML = SCHRITTE.map(t => `<li>${esc(t)}</li>`).join("");
-  const daten = await Recherche.sammeln(eintrag, SERVER, text => {
-    const i = SCHRITTE.findIndex(t => text.startsWith(t));
-    if (i < 0) return;
-    [...$("sa-schritte").children].forEach((li, j) => { li.className = j === i ? "jetzt" : ""; if (j === i) li.textContent = text; });
-    $("sa-balken").style.width = Math.round((i + 1) / (SCHRITTE.length + 1) * 100) + "%";
+  let fertig = 0;   // mehrere Schritte laufen gleichzeitig, der Balken zählt die fertigen
+  const daten = await Recherche.sammeln(eintrag, SERVER, (text, ende) => {
+    const li = $("sa-schritte").children[SCHRITTE.findIndex(t => text.startsWith(t))];
+    if (!li) return;
+    li.className = ende ? "" : "jetzt";
+    if (!ende) li.textContent = text;
+    else $("sa-balken").style.width = Math.round(++fertig / (SCHRITTE.length + 1) * 100) + "%";
   });
   $("sa-balken").style.width = "100%";
   await Sonderseiten.ergaenzen(daten, SERVER);
