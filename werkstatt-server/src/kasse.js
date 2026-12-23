@@ -7,11 +7,11 @@
 //  1. Seite schickt {kasse: {slug, stand, poster, daten?}} -> Bestellung "offen" im KV, Stripe-Sitzung, Antwort {url}
 //  2. Stripe ruft POST /stripe-webhook auf (checkout.session.completed) -> Bestellung "bezahlt", Code erzeugen, Mail senden
 //  3. Danke-Seite (Werkstatt mit ?bestellung=<id>) fragt {abholen: id} und lädt Buchstand + Code wieder ein.
-//     Das PDF entsteht im Browser des Käufers aus diesem Stand (volle Druckqualität), der Link funktioniert auf jedem Gerät.
+//     Das PDF entsteht aus diesem Stand auf unserem Server (pdf.js), am Rechner ersatzweise über den Druckdialog.
 
 import { codeErzeugen } from "./zugang.js";
 
-const ID_FORM = /^[a-f0-9]{32}$/;
+export const ID_FORM = /^[a-f0-9]{32}$/;
 const SLUG_FORM = /^[a-z0-9-]{1,80}$/;
 const STAND_FELDER = ["buch", "spaeter", "reihe", "texte", "fundtexte", "untertitel", "widmung", "format", "bindung", "einband", "poster"];
 const OFFEN_SEKUNDEN = 2 * 86_400;            // unbezahlte Bestellungen verfallen nach 2 Tagen
@@ -39,7 +39,7 @@ function stripeFormular(felder) {
 }
 
 // Nur bekannte Felder und Typen des Buchstands übernehmen
-function standPruefen(stand) {
+export function standPruefen(stand) {
   if (!stand || typeof stand !== "object" || !Array.isArray(stand.buch) || stand.buch.length === 0) return null;
   const aus = {};
   for (const k of STAND_FELDER) if (stand[k] !== undefined) aus[k] = stand[k];
@@ -151,7 +151,7 @@ async function mailSenden(b, id, env) {
 Hier lädst du es herunter (der Link gilt 12 Monate und funktioniert auf jedem Gerät):
 ${link}
 
-Dort wählst du „PDF speichern“. Deine Quellenliste ist im PDF enthalten.
+Dort wählst du „PDF erstellen“ und speicherst danach die fertige Datei. Deine Quellenliste ist im PDF enthalten.
 
 Dein Zugangscode für die volle KI-Werkstatt (gültig bis ${datumDe(b.bis)}):
 ${b.code}

@@ -38,6 +38,10 @@ simple = { limit = 40, period = 60 }
 [images]
 binding = "IMAGES"
 
+# Browser bei Cloudflare, erstellt die fertige PDF-Datei (src/pdf.js), kostenlos bis 10 Minuten am Tag
+[browser]
+binding = "BROWSER"
+
 # Zwischenspeicher der Ortssuche (src/speicher.js, src/ablage.js): kostenlos 100.000 Speicherungen am Tag.
 # Cloudflare legt ihn beim ersten Deploy selbst an.
 [[durable_objects.bindings]]
