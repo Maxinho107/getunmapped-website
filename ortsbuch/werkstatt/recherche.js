@@ -27,11 +27,11 @@ const Recherche = (() => {
   const RP = "https://geo4.service24.rlp.de/wms/";
   const KARTEN_LAND = {
     rp: {
-      tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
-      uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
-      bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
-      tk25_1913: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1913"}, format: "image/png", zeit: "1913", titel: "Topographische Karte 1:25.000 (1913)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
-      tk25_1953: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1953"}, format: "image/png", zeit: "1953", titel: "Topographische Karte 1:25.000 (1953)", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      tranchot: {basis: RP + "hktm.fcgi", ebene: "rp_hktm", format: "image/png", zeit: "1803–1820", titel: "Tranchot-Karte", laender: ["rp", "sl"], credit: LVERMGEO() + ", Originale im Besitz der Kartenabteilung der Staatsbibliothek zu Berlin", lizenz: "dl-de/by-2-0"},
+      uraufnahme: {basis: RP + "hkpk.fcgi", ebene: "rp_hkpk", format: "image/png", zeit: "1843–1878", titel: "Preußische Uraufnahme", laender: ["rp", "sl"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      bayerisch: {basis: RP + "hkpb.fcgi", ebene: "rp_hkpb", format: "image/png", zeit: "1836–1841", titel: "Bayerische Uraufnahme der Pfalz", laender: ["rp", "sl"], credit: LVERMGEO() + ", Historische Karten: Bayerische Vermessungsverwaltung", lizenz: "dl-de/by-2-0"},
+      tk25_1913: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1913"}, format: "image/png", zeit: "1913", titel: "Topographische Karte 1:25.000 (1913)", laender: ["rp", "sl"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
+      tk25_1953: {basis: RP + "hktk25.fcgi", ebene: "rp_hktk25", extra: {TIME: "1953"}, format: "image/png", zeit: "1953", titel: "Topographische Karte 1:25.000 (1953)", laender: ["rp", "sl"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
       dop: {basis: RP + "rp_dop20.fcgi", ebene: "rp_dop20", format: "image/jpeg", zeit: "aktuell", titel: "Luftbild heute", laender: ["rp"], credit: LVERMGEO(), lizenz: "dl-de/by-2-0"},
     },
     he: {
@@ -46,6 +46,8 @@ const Recherche = (() => {
   KARTEN_LAND.hh.hamburg1925 = HAMBURG("1925-1930", "1925–1930");
   KARTEN_LAND.hh.hamburg1960 = HAMBURG("1960-1970", "1960–1970");
   KARTEN.schmettau = SCHMETTAU; KARTEN.hamburg1925 = KARTEN_LAND.hh.hamburg1925; KARTEN.hamburg1960 = KARTEN_LAND.hh.hamburg1960;
+  // Blätter aus Rheinland-Pfalz reichen ins Saarland; ob ein Ort draufliegt, entscheidet die Abdeckungsprüfung
+  for (const k of ["tranchot", "uraufnahme", "bayerisch", "tk25_1913", "tk25_1953"]) KARTEN_LAND.sl[k] = KARTEN_LAND.rp[k];
   KARTEN.bayerisch = KARTEN_LAND.rp.bayerisch; KARTEN.tk25_1913 = KARTEN_LAND.rp.tk25_1913; KARTEN.tk25_1953 = KARTEN_LAND.rp.tk25_1953;
   // Weitere Länderdienste, am 22.12.2026 geprüft (Lizenz aus dem Dienst selbst, GetMap, CORS offen)
   const LGB = "© GeoBasis-DE/LGB, dl-de/by-2-0", LGL = `LGL-BW (${new Date().getFullYear()}) Datenlizenz Deutschland – Namensnennung – Version 2.0, www.lgl-bw.de`;
@@ -97,6 +99,7 @@ const Recherche = (() => {
     sn: {dop: luftbildHeute("https://geodienste.sachsen.de/wms_geosn_dop-rgb/guest", "sn_dop_020", "GeoSN", BY)},
   };
   NEU.be.messtisch = NEU.bb.messtisch; NEU.be.tk10_1990 = NEU.bb.tk10_1990;
+  NEU.mv.messtisch = NEU.bb.messtisch;   // Randblätter aus Brandenburg
   for (const [land, dienste] of Object.entries(NEU)) for (const [k, e] of Object.entries(dienste)) {
     e.laender = [...(e.laender || []), land]; KARTEN_LAND[land][k] = e; KARTEN[k] ||= e;
   }
@@ -204,8 +207,21 @@ const Recherche = (() => {
   const wert = (b, k) => b[k]?.value || "";
 
   // --- Quellen ---
+  // Volkszählungen seit 1871, fester Auszug je Land (werkzeug/einwohner_bauen.py)
+  async function volkszaehlungen(ort) {
+    const d = await fetch(`einwohner/${ort.land}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
+    const reihe = (d?.orte[ort.q] || []).map((n, i) => [String(d.jahre[i]), n]).filter(x => x[1]);
+    if (reihe.length < 4) return [];
+    const [von, bis] = [reihe[0], reihe.at(-1)], mal = bis[1] / von[1];
+    const vergleich = mal >= 1.9 && mal < 2.1 ? "Das sind rund doppelt so viele." : mal >= 1.9 ? `Das ist rund das ${mal.toFixed(1).replace(".", ",").replace(",0", "")}-Fache.`
+      : mal > 1.05 ? `Das sind ${Math.round((mal - 1) * 100)} Prozent mehr.` : mal < 0.95 ? `Das sind ${Math.round((1 - mal) * 100)} Prozent weniger.` : "Die Zahl ist fast gleich geblieben.";
+    return [{typ: "zahlen", thema: "Steckbrief", etikett: "Verlauf", titel: `Einwohner ${von[0]} bis ${bis[0]}`, reihe,
+      text: `${von[0]} lebten hier ${zahl(von[1])} Menschen, ${bis[0]} waren es ${zahl(bis[1])}. ${vergleich} Alle Zahlen gelten für das Gemeindegebiet von 2019, auch die alten.`,
+      quelle: "Roesel (2022): German Local Population Database (GPOP), doi.org/10.1515/jbnst-2022-0046", lizenz: "CC BY 4.0, Auswahl und Darstellung: Unmapped", link: "https://doi.org/10.1515/jbnst-2022-0046"}];
+  }
+
   async function steckbrief(ort) {
-    const w = {};
+    const zaehlungen = volkszaehlungen(ort), w = {};
     for (const b of await sparql(`SELECT ?prop ?wert ?zeit ?wertL WHERE {
   VALUES ?prop { wdt:P1082 wdt:P2046 wdt:P2044 wdt:P281 wdt:P439 wdt:P131 wdt:P625 wdt:P94 }
   BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop")) AS ?pp) BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop/statement")) AS ?ps)
@@ -225,6 +241,7 @@ const Recherche = (() => {
     if (w.P281) zeilen.push(["Postleitzahl", w.P281[0][0]]);
     if (w.P439) zeilen.push(["Gemeindeschlüssel", w.P439[0][0]]);
     funde.push({typ: "zahlen", thema: "Steckbrief", etikett: "Tabelle", titel: `${ort.name} in Zahlen`, tabelle: zeilen, quelle: "Wikidata", lizenz: "CC0 (Daten)", link});
+    funde.push(...await zaehlungen);
     if (reihe.length > 5) {
       const hoch = reihe.reduce((a, b) => b[1] > a[1] ? b : a);
       funde.push({typ: "zahlen", thema: "Steckbrief", etikett: "Verlauf", titel: `Einwohner ${reihe[0][0]} bis ${reihe.at(-1)[0]}`, reihe,
