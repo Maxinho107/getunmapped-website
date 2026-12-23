@@ -488,10 +488,22 @@ const Recherche = (() => {
         lizenz: jahr ? (+jahr < 1970 ? "dl-de/by-2-0" : "dl-de/zero-2-0") : e.lizenz};
     }
     if (ort.land === "by") Object.assign(out, await blaetterBayern(ort).catch(e => { console.warn("Kartenblätter Bayern", e); return {}; }));
+    if (ort.land === "ni") Object.assign(out, await luftbildNiedersachsen(ort));
     Object.assign(out, await kartenforum(ort).catch(e => { console.warn("Kartenforum", e); return {}; }));
     // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
     const alter = k => k === "heute" ? 9999 : +(out[k].zeit.match(/\d{4}/) || [9998])[0];
     return Object.fromEntries(Object.keys(out).sort((x, y) => alter(x) - alter(y)).map(k => [k, out[k]]));
+  }
+
+  // --- Niedersachsen: ältestes freies Luftbild. Beflogen wurde je Jahr nur ein Teil des Landes, bis 2011 war jeder Ort dran. ---
+  // Die alten Karten des Landes sind kostenpflichtig und fehlen deshalb.
+  async function luftbildNiedersachsen(ort) {
+    const bild = (j, px) => "https://opendata.lgln.niedersachsen.de/doorman/noauth/doph_wms?" + new URLSearchParams({SERVICE: "WMS", VERSION: "1.1.1", REQUEST: "GetMap",
+      LAYERS: `ni_dop${j === 2005 ? 40 : 20}h_rgb_${j}`, STYLES: "", SRS: "EPSG:4326", BBOX: bbox(ort.lon, ort.lat, ort.breiteM), WIDTH: px, HEIGHT: px, FORMAT: "image/jpeg"});
+    const jahre = [2005, 2008, 2009, 2010, 2011, 2012], deckt = await Promise.all(jahre.map(j => abdeckung(bild(j, VORSCHAU_PX))));
+    const jahr = jahre.find((j, i) => deckt[i] >= 0.97);
+    return jahr ? {luftbild_frueher: {bild: bild(jahr, VORSCHAU_PX), druck: bild(jahr, DRUCK_PX), zeit: String(jahr), titel: "Luftbild", epoche: String(jahr),
+      text: `Senkrecht von oben aufgenommen im Jahr ${jahr}.`, credit: `LGLN (${new Date().getFullYear()})`, lizenz: "CC BY 4.0"}} : {};
   }
 
   // --- Bayern: Ausgaben der Topographischen Karte 1:25.000 aus drei Zeiten ---
