@@ -684,7 +684,7 @@ const Recherche = (() => {
       fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
     const funde = [];
     // Die Schritte laufen in mehreren Reihen gleichzeitig, das spart beim ersten Sammeln viel Wartezeit. Alles, was Wikidata
-    // fragt, bleibt in einer Reihe: Der Dienst lässt nur wenige Abfragen auf einmal zu. Die Reihenfolge der Funde bleibt fest.
+    // fragt, bleibt in einer Reihe: Der Dienst lässt nur wenige Abfragen auf einmal zu. Die Reihenfolge der Quellen bleibt fest.
     const schritt = async (text, f) => { melden(text); try { return await f(); } catch (e) { console.warn(text, e); return []; } finally { melden(text, true); } };
     const reihe = async schritte => { const out = []; for (const [text, f] of schritte) out.push(await schritt(text, f)); return out; };
     const nachWikidata = reihe([
