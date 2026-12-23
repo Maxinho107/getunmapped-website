@@ -175,7 +175,7 @@ const Recherche = (() => {
     return e.basis + "?" + p;
   }
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
-  function abdeckung(url) {
+  function abdeckung(url, zweiter) {
     return new Promise(fertig => {
       const img = new Image(); img.crossOrigin = "anonymous";
       img.onload = () => {
@@ -187,7 +187,7 @@ const Recherche = (() => {
           fertig(n / (48 * 48));
         } catch { fertig(0); }
       };
-      img.onerror = () => fertig(0);
+      img.onerror = () => zweiter ? fertig(0) : setTimeout(() => abdeckung(url, true).then(fertig), 2500); // kurze Störung: einmal nachfragen
       img.src = url;
     });
   }
