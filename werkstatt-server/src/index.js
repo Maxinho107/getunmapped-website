@@ -67,6 +67,11 @@ function fehler(status, text, kopf) {
   return new Response(JSON.stringify({ fehler: text }), { status, headers: { ...kopf, "Content-Type": "application/json" } });
 }
 
+// Beim direkten Download sieht der Käufer die Antwort selbst im neuen Tab. Der Text kommt immer aus unserem Code.
+function fehlerSeite(status, text) {
+  return new Response(`<!DOCTYPE html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>PDF nicht erstellt</title><body style="font:18px/1.5 system-ui;max-width:30em;margin:15vh auto;padding:0 20px"><h1 style="font-size:24px">Das hat nicht geklappt</h1><p>${text}</p><p>Schließ diesen Tab und versuch es in deinem Ortsbuch gleich noch einmal. Der Link aus deiner E-Mail funktioniert auch am Computer.</p></body></html>`, { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
+
 // Grobe Prüfung des Verlaufs: nur user/assistant, Inhalt als Text oder Blöcke.
 function verlaufOk(nachrichten) {
   if (!Array.isArray(nachrichten) || nachrichten.length === 0 || nachrichten.length > MAX_NACHRICHTEN) return false;
@@ -121,10 +126,10 @@ export default {
     // Fertige PDF-Datei einer bezahlten Bestellung
     if (daten.pdf !== undefined) {
       const ipP = request.headers.get("CF-Connecting-IP") || "unbekannt";
-      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "d:" + ipP })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
+      if (env.BEGRENZER && !(await env.BEGRENZER.limit({ key: "d:" + ipP })).success) return formular ? fehlerSeite(429, "Zu viele Anfragen. Bitte kurz warten.") : fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
       const r = await pdfErzeugen(daten.pdf, env);
       if (r.pdf) return new Response(r.pdf, { headers: { ...kopf, "Content-Type": "application/pdf", "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="Ortsbuch.pdf"; filename*=UTF-8''${encodeURIComponent(r.name)}` } });
-      return fehler(r.status, r.daten.fehler, kopf);
+      return formular ? fehlerSeite(r.status, r.daten.fehler) : fehler(r.status, r.daten.fehler, kopf);
     }
     if (roh.length > MAX_BYTES) return fehler(413, "Das Gespräch ist zu lang. Bitte ein neues beginnen.", kopf);
 
