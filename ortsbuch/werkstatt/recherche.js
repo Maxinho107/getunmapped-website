@@ -222,17 +222,20 @@ const Recherche = (() => {
 
   async function steckbrief(ort) {
     const zaehlungen = volkszaehlungen(ort), w = {};
-    for (const b of await sparql(`SELECT ?prop ?wert ?zeit ?wertL WHERE {
+    for (const b of await sparql(`SELECT ?prop ?wert ?zeit ?wertL ?einheit WHERE {
   VALUES ?prop { wdt:P1082 wdt:P2046 wdt:P2044 wdt:P281 wdt:P439 wdt:P131 wdt:P625 wdt:P94 }
   BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop")) AS ?pp) BIND(IRI(REPLACE(STR(?prop),"prop/direct","prop/statement")) AS ?ps)
   wd:${ort.q} ?pp ?s. ?s ?ps ?wert; wikibase:rank ?rang.
   FILTER(?rang != wikibase:DeprecatedRank) FILTER NOT EXISTS { ?s pq:P582 ?ende }
-  OPTIONAL { ?s pq:P585 ?zeit } OPTIONAL { ?wert rdfs:label ?wertL FILTER(LANG(?wertL)="de") } }`))
-      (w[wert(b, "prop").split("/").pop()] ||= []).push([wert(b, "wert"), wert(b, "zeit"), wert(b, "wertL")]);
+  OPTIONAL { ?s pq:P585 ?zeit } OPTIONAL { ?wert rdfs:label ?wertL FILTER(LANG(?wertL)="de") }
+  OPTIONAL { ?s psv:P2046/wikibase:quantityUnit ?einheit } }`))
+      (w[wert(b, "prop").split("/").pop()] ||= []).push([wert(b, "wert"), wert(b, "zeit"), wert(b, "wertL"), wert(b, "einheit").split("/").pop()]);
     const zeilen = [], link = "https://www.wikidata.org/wiki/" + ort.q, funde = [];
     const reihe = [...new Map((w.P1082 || []).filter(x => x[1]).map(x => [x[1].slice(0, 4), Math.round(+x[0])])).entries()].sort();
     if (reihe.length) zeilen.push(["Einwohner", `${zahl(reihe.at(-1)[1])} (Stand ${reihe.at(-1)[0]})`]);
-    const fl = (w.P2046 || []).map(x => +x[0]).sort((a, b) => a - b).at(-1);
+    // Manche Flächen stehen in Wikidata in Hektar oder Quadratmetern
+    const jeKm2 = {Q712226: 1, Q35852: 100, Q25343: 1e6};
+    const fl = (w.P2046 || []).filter(x => jeKm2[x[3]]).map(x => x[0] / jeKm2[x[3]]).sort((a, b) => a - b).at(-1);
     if (fl) { zeilen.push(["Fläche", fl.toFixed(2).replace(".", ",") + " km²"]); if (reihe.length) zeilen.push(["Einwohner je km²", zahl(reihe.at(-1)[1] / fl)]); }
     if (w.P2044) zeilen.push(["Höhe", zahl(w.P2044[0][0]) + " m über NHN"]);
     zeilen.push(["Lage", `${ort.lat.toFixed(4)}° N, ${ort.lon.toFixed(4)}° O`.replace(/\./g, ",")]);
@@ -489,6 +492,7 @@ const Recherche = (() => {
     }
     if (ort.land === "by") Object.assign(out, await blaetterBayern(ort).catch(e => { console.warn("Kartenblätter Bayern", e); return {}; }));
     if (ort.land === "ni") Object.assign(out, await luftbildNiedersachsen(ort));
+    Object.assign(out, await reichskarte(ort).catch(e => { console.warn("Reichskarte", e); return {}; }));
     Object.assign(out, await kartenforum(ort).catch(e => { console.warn("Kartenforum", e); return {}; }));
     // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
     const alter = k => k === "heute" ? 9999 : +(out[k].zeit.match(/\d{4}/) || [9998])[0];
@@ -549,6 +553,39 @@ const Recherche = (() => {
         text: ganz ? `Senkrecht von oben aufgenommen im Jahr ${ganz}.` : "Senkrecht von oben aufgenommen bei Bildflügen zwischen 2003 und 2006.", credit: BVV, lizenz: "CC BY 4.0"};
     }
     return out;
+  }
+
+  // --- Karte des Deutschen Reiches 1:100.000: amtliche Karte für ganz Deutschland, gemeinfrei ---
+  // Zwei Bibliotheken stellen die gescannten Blätter frei bereit. karten-reich.json (werkzeug/karten_reich_bauen.py) sagt,
+  // wo auf dem Scan der Kartenrahmen liegt: [West, Süd, Breite°, Höhe°, Jahr, Bibliothek, Bild, 8 Ecken in Prozent].
+  // Unser Server holt nur den Ausschnitt um den Ort und merkt ihn sich (werkstatt-server/src/reichskarte.js).
+  const REICH_CREDIT = {
+    B: "Earth Sciences & Map Library, University of California, Berkeley",
+    R: "Central Library of Geography and Environmental Protection, Institute of Geography and Spatial Organization PAS",
+  };
+  const REICH_LINK = {B: "https://digicoll.lib.berkeley.edu/record/112508", R: "https://archive.org/details/polishpublicdomain"};
+  // Ausschnitt auf einem Blatt: Liegt der Ort nahe am Blattrand, rückt der Ausschnitt nach innen. rand = wie nah der Ort dann am Bildrand steht (0,5 = Mitte)
+  function reichAusschnitt(ort, [w, s, dl, db, , , , ecken], wunschM) {
+    const breite = dl * 111320 * Math.cos((s + db / 2) * Math.PI / 180), hoehe = db * 111240;
+    const u = (ort.lon - w) / dl, v = (s + db - ort.lat) / db; if (u < 0 || u > 1 || v < 0 || v > 1) return null;
+    const bu = wunschM / breite, bv = wunschM / hoehe, luft = 0.004, klemm = (x, b) => Math.min(1 - luft - b / 2, Math.max(luft + b / 2, x));
+    const mu = klemm(u, bu), mv = klemm(v, bv), rand = 0.5 - Math.max(Math.abs(mu - u) / bu, Math.abs(mv - v) / bv);
+    const punkt = (a, b) => [0, 1].map(i => (1 - a) * (1 - b) * ecken[i] + a * (1 - b) * ecken[2 + i] + a * b * ecken[4 + i] + (1 - a) * b * ecken[6 + i]);
+    const [x, y] = punkt(mu, mv), pb = bu * (ecken[2] - ecken[0] + ecken[4] - ecken[6]) / 2, ph = bv * (ecken[7] - ecken[1] + ecken[5] - ecken[3]) / 2;
+    return {rand, region: [x - pb / 2, y - ph / 2, pb, ph].map(z => z.toFixed(2)).join(",")};
+  }
+  async function reichskarte(ort) {
+    const breiteM = 9000, alle = await fetch("karten-reich.json").then(r => r.json());
+    const da = alle.map(b => ({jahr: b[4], quelle: b[5], bild: b[6], ...reichAusschnitt(ort, b, breiteM)})).filter(b => b.rand > 0.03).sort((x, y) => x.jahr - y.jahr);
+    const gut = da.filter(b => b.rand >= 0.12), liste = gut.length ? gut : da.slice(0, 1), wahl = [];
+    for (const b of [liste[0], liste.at(-1)]) {
+      if (!b || wahl.some(w => Math.abs(w.jahr - b.jahr) < 8)) continue;
+      b.url = px => new URL(`/karte/reich/${b.quelle}/${b.bild}/${b.region}/${px}`, SERVER).href;
+      if (await abdeckung(b.url(VORSCHAU_PX)) >= 0.5) wahl.push(b);
+    }
+    return Object.fromEntries(wahl.map(b => ["reich" + b.jahr, {bild: b.url(VORSCHAU_PX), druck: b.url(DRUCK_PX), zeit: String(b.jahr), titel: "Karte des Deutschen Reiches 1:100.000", epoche: String(b.jahr), breiteM,
+      text: `Die amtliche Karte des Deutschen Reiches im Maßstab 1:100.000, mit dem Stand von ${b.jahr}. Sie zeigt den Ort mit seiner Umgebung: Nachbarorte, Straßen, Bahnlinien, Wald und Gewässer.`,
+      link: REICH_LINK[b.quelle], credit: REICH_CREDIT[b.quelle], lizenz: "gemeinfrei"}]));
   }
 
   // --- Virtuelles Kartenforum der SLUB Dresden: einzelne georeferenzierte Blätter aus ganz Deutschland ---
@@ -743,7 +780,7 @@ const Recherche = (() => {
       const e = k.startsWith("hist_dop") ? "hist_dop" : k;
       funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : /^(dop$|luftbild)/.test(e) ? "Luftbild" : "Karte",
         titel: K[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : K[k].zeit,
-        text: K[k].text || `${K[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: k.startsWith("slub") ? K[k].credit : K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        text: K[k].text || `${K[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: /^(slub|reich)/.test(k) ? K[k].credit : K[k].credit.split(",")[0], lizenz: K[k].lizenz,
         link: K[k].link || K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
     }
     if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
@@ -770,8 +807,8 @@ const Recherche = (() => {
     const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
     geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
     return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: ((k = Object.values(K).map(k => k.zeit).filter(z => /\d{4}/.test(z)).sort((a, b) => a.match(/\d{4}/)[0] - b.match(/\d{4}/)[0])[0]) => k ? `${(k.match(/^(vor|um) /) || [""])[0]}${k.match(/\d{4}/)[0]} – heute` : "Damals und heute")(),
-      titelkarte: Object.keys(K).find(k => !/^(slub|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
+      titelkarte: Object.keys(K).find(k => !/^(slub|reich|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K).find(k => k.startsWith("reich")) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
+  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, reichskarte, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
 })();
