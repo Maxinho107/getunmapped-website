@@ -85,7 +85,7 @@ h2 span{font:13px "Public Sans",Arial,sans-serif;color:var(--hell);margin-left:6
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th{text-align:left;font-weight:400;color:var(--hell);padding:5px 10px 5px 0;border-bottom:1px solid var(--linie);width:45%}
 td{padding:5px 0;border-bottom:1px solid var(--linie)}
-svg.verlauf{width:100%;height:130px;display:block}
+svg.verlauf{width:100%;height:104px;display:block}.verlauf-achse{display:flex;justify-content:space-between;font-size:.8em;opacity:.75}.paar{white-space:nowrap}
 svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .leiste{position:fixed;left:0;right:0;bottom:0;background:var(--dunkel);color:#f4eee2;z-index:20}
 .leiste div{max-width:1240px;margin:auto;padding:12px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;font:14px "Public Sans",Arial,sans-serif}
@@ -290,7 +290,7 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .seite.fluss>.eins{display:grid;grid-template-rows:minmax(0,1fr)}
 .seite.fluss figure{display:flex;flex-direction:column;min-height:0}
 .seite.fluss figure img,.seite.fluss>.zwei>img{flex:1 1 0;min-height:0;height:100%;aspect-ratio:auto!important}
-.seite.fluss .kurve{flex:1 1 0;min-height:0;max-height:28%;width:100%;margin-top:6%}
+.seite.fluss .kurve{flex:1 1 0;min-height:0;max-height:32%;width:100%;margin-top:4%;display:flex;flex-direction:column}.seite.fluss .kurve svg{flex:1 1 0;min-height:0;width:100%}
 .seite .nl{flex:1;border-bottom:1px solid #e6ddcc}
 .messbox{width:392px;height:calc(400px*var(--r)*.95)}
 
@@ -477,7 +477,7 @@ const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zei
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 6; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 7; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -520,14 +520,23 @@ Object.assign(EPOCHE, {tk10_1990: "Um 1990", luftbild1928: "1928", luftbild1953:
 // Einzelblätter aus dem Kartenforum bringen Jahr und Text selbst mit
 const epocheVon = k => EPOCHE[k] || D.karten[k]?.epoche;
 
+// Punkte der Einwohnerkurve; die Jahre liegen maßstäblich, weil Volkszählungen unterschiedlich weit auseinander sind
+function kurvenPunkte(reihe, w, h, rand) {
+  const ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws), j0 = +reihe[0][0], j1 = +reihe.at(-1)[0];
+  return reihe.map(([j, v]) => [rand + (j - j0) / ((j1 - j0) || 1) * (w - 2 * rand), rand + (hi - v) / ((hi - lo) || 1) * (h - 2 * rand)].map(z => z.toFixed(1)).join(",")).join(" ");
+}
+const wenigeJahre = reihe => reihe.length <= 14;
 function verlaufSvg(reihe) {
-  const w = 600, h = 130, ws = reihe.map(r => r[1]), lo = Math.min(...ws), hi = Math.max(...ws);
-  const p = ws.map((v, i) => [10 + i / (ws.length - 1) * (w - 20), 14 + (hi - v) / ((hi - lo) || 1) * (h - 40)]);
-  const im = ws.indexOf(hi);
+  const w = 600, h = 104, hoch = reihe.reduce((a, b) => b[1] > a[1] ? b : a);
   return `<svg class="verlauf" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="Einwohnerverlauf">
-<polyline points="${p.map(q => q.join(",")).join(" ")}" fill="none" stroke="#b8862f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
-<text x="10" y="${h - 4}">${esc(reihe[0][0])}</text><text x="${w - 10}" y="${h - 4}" text-anchor="end">${esc(reihe.at(-1)[0])}</text></svg>
-<p>Von ${zahlFmt(ws[0])} auf ${zahlFmt(ws.at(-1))} Einwohner, Höchststand ${zahlFmt(hi)} im Jahr ${esc(reihe[im][0])}.</p>`;
+<polyline points="${kurvenPunkte(reihe, w, h, 10)}" fill="none" stroke="#b8862f" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>
+<div class="verlauf-achse"><span>${esc(reihe[0][0])}</span><span>${esc(reihe.at(-1)[0])}</span></div>
+<p>${wenigeJahre(reihe) ? reihe.map(r => `<span class="paar">${esc(r[0])}: ${zahlFmt(r[1])}</span>`).join(" · ")
+    : `Von ${zahlFmt(reihe[0][1])} auf ${zahlFmt(reihe.at(-1)[1])} Einwohner, Höchststand ${zahlFmt(hoch[1])} im Jahr ${esc(hoch[0])}.`}</p>`;
+}
+function kurveImBuch(f) {
+  return `<figure class="kurve"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${kurvenPunkte(f.reihe, 100, 30, 1)}" fill="none" stroke="#b8862f" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
+<figcaption><b>${esc(f.titel)}</b> ${wenigeJahre(f.reihe) ? f.reihe.map(r => `<span class="paar">${esc(r[0])}: ${zahlFmt(r[1])}</span>`).join(" · ") + ". " : ""}${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption></figure>`;
 }
 
 function karte(f) {
@@ -535,7 +544,7 @@ function karte(f) {
   const breit = f.tabelle || f.reihe;
   let koerper = "";
   if (f.tabelle) koerper = `<table>${f.tabelle.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join("")}</table>`;
-  else if (f.reihe) koerper = verlaufSvg(f.reihe);
+  else if (f.reihe) koerper = verlaufSvg(f.reihe) + (wenigeJahre(f.reihe) && f.text ? `<p>${esc(f.text)}</p>` : "");
   else if (f.text) {
     const lang = f.text.length > 190;
     koerper = `<p class="${lang && !offen[f.id] ? "zu" : ""}">${esc(f.text)}</p>` + (lang ? `<button class="mehr" data-mehr="${esc(f.id)}">${offen[f.id] ? "Weniger" : "Ganzen Text lesen"}</button>` : "");
@@ -708,7 +717,7 @@ function seitenBauen() {
   out.push({art: "titel", key: "titel", n: 1}, {art: "widmung", key: "widmung", n: 1});
   for (const t of st.reihe.filter(t => g[t])) {
     const fs = g[t], teil = {thema: t, seiten: []};
-    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: `${ORT} in Zahlen`, kicker: "Steckbrief"})); out.push(teil); continue; }
+    if (t === "Steckbrief") { teil.seiten.push(mitText({art: "steckbrief", key: "steckbrief", funde: fs, n: 1, titel: `${ORT} in Zahlen`, kicker: "Steckbrief", text: fs.filter(f => f.reihe).map(fundText)[0]})); out.push(teil); continue; }
     for (const f of fs.filter(f => f.typ === "karte")) {
       if (epocheVon(f.ebene)) teil.seiten.push(mitText({art: "epoche", key: "epoche:" + f.ebene, funde: [f], n: 2, titel: epocheVon(f.ebene), kicker: f.titel, text: EPOCHE_TEXT[f.ebene] || f.text, bild: f.bild}));
       else if (f.ebene === "hist_dop") teil.seiten.push(mitText({art: "zeitleiste", key: "zeitleiste", funde: [f], n: 1, titel: "Von oben, Jahr für Jahr", kicker: "Luftbilder 1970 bis heute", text: ""}));
@@ -750,7 +759,7 @@ function seiteHtml(s, gross) {
     case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von ${esc(ORT)}" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
     case "steckbrief": {
       const tab = s.funde.find(f => f.tabelle);
-      return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.some(f => f.reihe) ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" class="kurve"><polyline points="0,22 15,20 25,17 35,9 45,5 60,4 70,6 80,5 92,4 100,7" fill="none" stroke="#b8862f" stroke-width="1.2"/></svg>` : ""}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+      return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.filter(f => f.reihe).map(kurveImBuch).join("")}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
     }
     case "epoche":
     case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];

@@ -44,6 +44,7 @@ schneidet es mit Cloudflare Images zu (Binding `IMAGES`) und setzt es über Blat
 - Kostenloser Tarif: 5.000 Umwandlungen im Monat. Vorschauen liegen im Zwischenspeicher, jeder Ort zählt also nur einmal.
   Ist die Grenze erreicht, fehlen neue Bayern-Karten bis zum Monatsende, es entstehen keine Kosten.
 - Blattliste neu bauen: `python3 werkzeug/karten_by_bauen.py /tmp/by.jsonl`, Ortsansichten von Wening: `python3 werkzeug/wening_bauen.py`.
+- Einwohnerzahlen neu bauen (GPOP, CC BY 4.0): `python3 werkzeug/einwohner_bauen.py muni.csv schluessel.json`, Aufbau der Dateien steht im Skript.
 
 Zwischenspeicher: Jeder Ort wird nur einmal gesammelt und jeder Text nur einmal neu formuliert. Er liegt in
 Durable Objects (`src/speicher.js`, `src/ablage.js`), Cloudflare legt ihn beim Deploy selbst an, einzurichten ist nichts.
