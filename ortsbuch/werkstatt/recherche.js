@@ -558,12 +558,13 @@ const Recherche = (() => {
   // --- Karte des Deutschen Reiches 1:100.000: amtliche Karte für ganz Deutschland, gemeinfrei ---
   // Zwei Bibliotheken stellen die gescannten Blätter frei bereit. karten-reich.json (werkzeug/karten_reich_bauen.py) sagt,
   // wo auf dem Scan der Kartenrahmen liegt: [West, Süd, Breite°, Höhe°, Jahr, Bibliothek, Bild, 8 Ecken in Prozent].
-  // Unser Server holt nur den Ausschnitt um den Ort und merkt ihn sich (werkstatt-server/src/reichskarte.js).
+  // B: Unser Server holt nur den Ausschnitt um den Ort und merkt ihn sich (werkstatt-server/src/reichskarte.js).
+  // S: Saarland. Dort liegen die Ausschnitte fertig in reich/<Ort>-<Jahr>.jpg (werkzeug/karten_saarland_bauen.py).
   const REICH_CREDIT = {
     B: "Earth Sciences & Map Library, University of California, Berkeley",
-    R: "Central Library of Geography and Environmental Protection, Institute of Geography and Spatial Organization PAS",
+    S: "Central Library of Geography and Environmental Protection, Institute of Geography and Spatial Organization PAS",
   };
-  const REICH_LINK = {B: "https://digicoll.lib.berkeley.edu/record/112508", R: "https://archive.org/details/polishpublicdomain"};
+  const REICH_LINK = {B: "https://digicoll.lib.berkeley.edu/record/112508", S: "https://rcin.org.pl"};
   // Ausschnitt auf einem Blatt: Liegt der Ort nahe am Blattrand, rückt der Ausschnitt nach innen. rand = wie nah der Ort dann am Bildrand steht (0,5 = Mitte)
   function reichAusschnitt(ort, [w, s, dl, db, , , , ecken], wunschM) {
     const breite = dl * 111320 * Math.cos((s + db / 2) * Math.PI / 180), hoehe = db * 111240;
@@ -576,11 +577,11 @@ const Recherche = (() => {
   }
   async function reichskarte(ort) {
     const breiteM = 9000, alle = await fetch("karten-reich.json").then(r => r.json());
-    const da = alle.map(b => ({jahr: b[4], quelle: b[5], bild: b[6], ...reichAusschnitt(ort, b, breiteM)})).filter(b => b.rand > 0.03).sort((x, y) => x.jahr - y.jahr);
+    const da = alle.filter(b => b[5] !== "S" || ort.land === "sl").map(b => ({jahr: b[4], quelle: b[5], bild: b[6], ...reichAusschnitt(ort, b, breiteM)})).filter(b => b.rand > 0.03).sort((x, y) => x.jahr - y.jahr);
     const gut = da.filter(b => b.rand >= 0.12), liste = gut.length ? gut : da.slice(0, 1), wahl = [];
     for (const b of [liste[0], liste.at(-1)]) {
       if (!b || wahl.some(w => Math.abs(w.jahr - b.jahr) < 8)) continue;
-      b.url = px => new URL(`/karte/reich/${b.quelle}/${b.bild}/${b.region}/${px}`, SERVER).href;
+      b.url = px => b.quelle === "S" ? new URL(`reich/${ort.slug}-${b.jahr}.jpg`, location.origin + location.pathname).href : new URL(`/karte/reich/${b.quelle}/${b.bild}/${b.region}/${px}`, SERVER).href;
       if (await abdeckung(b.url(VORSCHAU_PX)) >= 0.5) wahl.push(b);
     }
     return Object.fromEntries(wahl.map(b => ["reich" + b.jahr, {bild: b.url(VORSCHAU_PX), druck: b.url(DRUCK_PX), zeit: String(b.jahr), titel: "Karte des Deutschen Reiches 1:100.000", epoche: String(b.jahr), breiteM,

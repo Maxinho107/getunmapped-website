@@ -1,15 +1,14 @@
-// Ausschnitte aus der „Karte des Deutschen Reiches 1:100.000“ (gemeinfrei) von zwei Bibliotheken.
+// Ausschnitte aus der „Karte des Deutschen Reiches 1:100.000“ (gemeinfrei) der UC Berkeley.
 //
-// Beide bieten ihre Scans über die offene Bildschnittstelle IIIF an und schneiden selbst zu. Welcher Ausschnitt zu
+// Die Bibliothek bietet ihre Scans über die offene Bildschnittstelle IIIF an und schneidet selbst zu. Welcher Ausschnitt zu
 // einem Ort gehört, rechnet ortsbuch/werkstatt/recherche.js aus. Dieser Server holt das Bild ab und merkt es sich:
-// So wird jeder Ausschnitt nur einmal abgerufen (Berkeley erlaubt 40 Anfragen je Minute), die Bibliotheken sehen
+// So wird jeder Ausschnitt nur einmal abgerufen (Berkeley erlaubt 40 Anfragen je Minute), die Bibliothek sieht
 // keine IP-Adresse der Besucher, und auch die PDF-Erstellung bekommt die Karte.
 import { UA } from "./recherche.js";
 import { speicher } from "./speicher.js";
 
 const QUELLEN = {
   B: { basis: "https://digicoll.lib.berkeley.edu/nanna/api/multimedia/image/v2/", bild: /^recid:(112508|105640)-[\w.-]+\.jpg$/ },
-  R: { basis: "https://iiif.archive.org/image/iiif/2/", bild: /^rcin\.org\.pl\.[\w.-]+(%2F[\w.-]+)+\.jp2$/ },
 };
 const GROESSEN = { 640: "640,", 2400: "full" }; // Druck: volle Auflösung des Scans, das sind gut 1.000 Pixel
 const HALTBAR = 365 * 24 * 3600;

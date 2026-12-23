@@ -10,7 +10,9 @@ Angaben: {"basis": IIIF-Adresse, "jahr": Ausgabe, "q": "B" | "R", "pct": Verklei
 Quellen (Nutzungsregeln geprüft am 23.12.2026, Blätter bis 1945, amtliches Werk, gemeinfrei):
     B  UC Berkeley, Earth Sciences & Map Library: digicoll.lib.berkeley.edu, Datensätze 112508 (Einzelblätter) und 105640 (Großblätter).
        Höchstens 40 Anfragen je Minute, beim Herunterladen mindestens 5 Sekunden Pause lassen.
-    R  Polnische Akademie der Wissenschaften (RCIN), Spiegel im Internet Archive: Sammlung polishpublicdomain, „Public Domain“.
+    R  Polnische Akademie der Wissenschaften (RCIN), „Public Domain“. Der Bilddienst des
+       Internet Archive weist unseren Server ab, deshalb sind davon nur fünf Blätter fürs Saarland in Gebrauch, in karten-reich.json
+       als "S" mit der RCIN-Nummer; die Ausschnitte macht karten_saarland_bauen.py.
 Nicht verwenden: die Fassung der David Rumsey Collection (CC BY-NC-SA, nicht kommerziell).
 
 Blattschnitt: Die Einzelblätter zählen nach dem Meridian von Ferro (17°40' westlich von Greenwich), die Ränder liegen
