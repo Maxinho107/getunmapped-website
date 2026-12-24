@@ -27,18 +27,26 @@ async function schluessel(text) {
 }
 
 // Overpass meldet Störungen mit Status 200 und einer HTML-Seite oder "runtime error": nie als Ergebnis speichern
-const brauchbar = (url, text) => !url.includes("overpass") || (text.trimStart().startsWith("{") && !/"remark":\s*"runtime error/.test(text));
+// KuLaDig zeigt bei einer Abschaltung ebenfalls eine HTML-Seite
+const brauchbar = (url, text) => url.includes("kuladig.de") ? text.trimStart().startsWith("{") : !url.includes("overpass") || (text.trimStart().startsWith("{") && !/"remark":\s*"runtime error/.test(text));
 
 export async function holen(url, env) {
   if (typeof url !== "string" || url.length > 8000 || !ERLAUBT.some((r) => r.test(url))) return { status: 400, text: "Quelle nicht erlaubt" };
   const k = "q:" + (await schluessel(url));
   const alt = await speicher(env).lesen(k);
   if (alt && brauchbar(url, alt)) return { status: 200, text: alt, typ: url.endsWith(".xml") ? "application/xml" : "application/json" };
+  // KuLaDig wird manchmal tagelang abgeschaltet, dann läuft jede Abfrage 20 Sekunden ins Leere: 10 Minuten Pause für alle
+  const kuladig = url.includes("kuladig.de"), pause = () => kuladig && speicher(env).merken("pause:kuladig", "1", 600);
+  if (kuladig && (await speicher(env).lesen("pause:kuladig"))) return { status: 503, text: "Quelle macht Pause" };
   const r = await fetch(url, { headers: { ...UA, Accept: url.includes("sparql") ? "application/sparql-results+json" : "*/*" }, signal: AbortSignal.timeout(url.includes("overpass") ? 12000 : 60000) }).catch(() => null);
+  if (!r || r.status >= 520) await pause();
   if (!r) return { status: 502, text: "Quelle antwortet nicht" };
   const text = await r.text();
   if (!r.ok) return { status: r.status === 429 ? 429 : 502, text: "Quelle antwortet " + r.status };
-  if (!brauchbar(url, text)) return { status: 502, text: "Quelle liefert keine Daten" };
+  if (!brauchbar(url, text)) {
+    await pause();
+    return { status: 502, text: "Quelle liefert keine Daten" };
+  }
   if (text.length > MAX_ANTWORT) return { status: 413, text: "Antwort zu groß" };
   await speicher(env).merken(k, text, HALTBAR);
   return { status: 200, text, typ: r.headers.get("Content-Type") || "application/json" };
