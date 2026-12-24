@@ -127,7 +127,7 @@ svg text{font:11px "Public Sans",Arial,sans-serif;fill:var(--hell)}
 .seite .ein span{flex:1}
 .seite .warn{position:absolute;left:6px;top:6px;background:#b8862f;color:#fff;font:600 7px "Public Sans",sans-serif;padding:2px 5px;border-radius:3px}
 .seite figure{margin:0}.seite figcaption{font-size:.62em;margin-top:2px;color:#5c574d}
-.seite .txt{margin:4px 0;font-size:1em}
+.seite .txt{margin:4px 0;font-size:1em;overflow-wrap:anywhere}
 .klick{display:contents;cursor:pointer}
 .seiten .seite{cursor:pointer}
 .ki-knopf{position:fixed;right:16px;bottom:84px;z-index:25;width:56px;height:56px;border-radius:50%;background:var(--gold);border:0;color:#fff;font:600 16px "Public Sans",sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -290,7 +290,8 @@ body.am-tisch .schritte button.an{color:#fff;border-color:#e8c77a}
 .seite.fluss>.eins{display:grid;grid-template-rows:minmax(0,1fr)}
 .seite.fluss figure{display:flex;flex-direction:column;min-height:0}
 .seite.fluss figure img,.seite.fluss>.zwei>img{flex:1 1 0;min-height:0;height:100%;aspect-ratio:auto!important}
-.seite.fluss .kurve{flex:1 1 0;min-height:0;max-height:32%;width:100%;margin-top:4%;display:flex;flex-direction:column}.seite.fluss .kurve svg{flex:1 1 0;min-height:0;width:100%}
+.seite.fluss.eng{padding-top:8%}.seite.fluss.eng .kurve{margin-top:2%}.seite.fluss.eng .kurve svg{min-height:2.8em!important}.seite.fluss.eng .tab,.seite.fluss.eng .txt{font-size:.88em;line-height:1.3}
+.seite.fluss .kurve{flex:1 0 auto;max-height:32%;width:100%;margin-top:4%;display:flex;flex-direction:column}.seite.fluss .kurve svg{flex:1 1 0;min-height:3.6em;width:100%}
 .seite .nl{flex:1;border-bottom:1px solid #e6ddcc}
 .messbox{width:392px;height:calc(400px*var(--r)*.95)}
 
@@ -479,7 +480,7 @@ const THEMEN = ["Steckbrief","Karten durch die Zeit","Von oben: Luftbilder","Zei
 const SLUG = (new URLSearchParams(location.search).get("ort") || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
 // Fertig vorbereitete Orte (mit Druckbildern im Repo); alle anderen NRW-Orte werden live gesammelt
 const VORBEREITET = {elsdorf: "data.json", monschau: "orte/monschau/data.json"};
-const RECHERCHE_STAND = 9; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
+const RECHERCHE_STAND = 10; // erhöhen, wenn sich die Recherche ändert: dann wird neu gesammelt
 const KEY = "ortsbuch-werkstatt-" + SLUG;
 let ORT = SLUG === "elsdorf" ? "Elsdorf" : SLUG.replace(/(^|-)([a-z])/g, (_, a, b) => a + b.toUpperCase());
 const kartenBild = k => D.karten[k]?.bild || "";
@@ -536,9 +537,9 @@ function verlaufSvg(reihe) {
 <p>${wenigeJahre(reihe) ? reihe.map(r => `<span class="paar">${esc(r[0])}: ${zahlFmt(r[1])}</span>`).join(" · ")
     : `Von ${zahlFmt(reihe[0][1])} auf ${zahlFmt(reihe.at(-1)[1])} Einwohner, Höchststand ${zahlFmt(hoch[1])} im Jahr ${esc(hoch[0])}.`}</p>`;
 }
-function kurveImBuch(f) {
+function kurveImBuch(f, jahre = true) {
   return `<figure class="kurve"><svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${kurvenPunkte(f.reihe, 100, 30, 1)}" fill="none" stroke="#b8862f" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>
-<figcaption><b>${esc(f.titel)}</b> ${wenigeJahre(f.reihe) ? f.reihe.map(r => `<span class="paar">${esc(r[0])}: ${zahlFmt(r[1])}</span>`).join(" · ") + ". " : ""}${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption></figure>`;
+<figcaption><b>${esc(f.titel)}</b> ${jahre && wenigeJahre(f.reihe) ? f.reihe.map(r => `<span class="paar">${esc(r[0])}: ${zahlFmt(r[1])}</span>`).join(" · ") + ". " : ""}${esc(f.quelle)}, ${esc(f.lizenz)}</figcaption></figure>`;
 }
 
 function karte(f) {
@@ -660,6 +661,16 @@ function passt(html) {
   messbox.innerHTML = html; const el = messbox.firstElementChild;
   return el.scrollHeight <= el.clientHeight + 1;
 }
+// Satzgrenzen, aber nicht nach „20. Jahrhundert“, „Friedrich I.“, „St. Marien“ oder mitten in „38.150“
+function saetzeAus(text) {
+  const saetze = [];
+  for (const z of text.match(/[^.!?]*[.!?]+["“”»)]*\s*|[^.!?]+$/g) || [text]) {
+    const davor = saetze.at(-1);
+    if (davor && (!/\s$/.test(davor) || /(^|[\s(„])(\d{1,2}|[IVX]+|[A-Za-zÄÖÜäöü]|St|Dr|Prof|ca|bzw|Nr|Chr|Jh|geb|gest|sog|vgl|Hl|hl)\.\s+$/.test(davor))) saetze[saetze.length - 1] += z;
+    else saetze.push(z);
+  }
+  return saetze;
+}
 function listenSeiten(t, gesch) {
   const key = [st.format, t, gesch.map(f => f.id + ":" + fundText(f).length).join(",")].join("|");
   if (messCache.has(key)) return messCache.get(key);
@@ -671,7 +682,7 @@ function listenSeiten(t, gesch) {
     if (cur.length) { seiten.push(cur); cur = []; }
     if (probe([f])) { cur = [f]; continue; }
     // Ein Eintrag ist länger als eine Seite: an Satzgrenzen weiterführen
-    const saetze = fundText(f).match(/[^.!?]+[.!?]+["“”»)]*\s*|[^.!?]+$/g) || [fundText(f)];
+    const saetze = saetzeAus(fundText(f));
     let teil = "", n = 0;
     const stk = (x, i) => ({...f, teiltext: x.trim(), forts: i > 0});
     for (const z of saetze) {
@@ -761,7 +772,11 @@ function seiteHtml(s, gross) {
     case "widmung": { const w = D.funde.find(f => f.etikett === "Wappen"); return [`<div class="seite mitte"><div>${w ? `<img src="${esc(w.bild)}" alt="Wappen von ${esc(ORT)}" class="wap-m">` : ""}<i>${esc(st.widmung)}</i></div>${nr(s.nr)}</div>`]; }
     case "steckbrief": {
       const tab = s.funde.find(f => f.tabelle);
-      return [`<div class="seite fluss"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.filter(f => f.reihe).map(kurveImBuch).join("")}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`];
+      const bauen = (eng, jahre, kurven) => `<div class="seite fluss${eng ? " eng" : ""}"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div><div class="tab">${tab ? tab.tabelle.map(r => `<div><span>${esc(r[0])}</span><span>${esc(r[1])}</span></div>`).join("") : ""}</div>${s.funde.filter(f => f.reihe).slice(0, kurven).map(f => kurveImBuch(f, jahre)).join("")}${s.text ? text(s.text) : ""}${nr(s.nr)}</div>`;
+      // Kleine Formate (A5, A4 quer): erst die Jahresliste unter der Kurve weglassen, dann enger setzen,
+      // zuletzt nur die erste Kurve (sie reicht am weitesten zurück)
+      const stufen = [[false, true], [false, false], [true, false], [true, false, 1]];
+      return [bauen(...(gross && stufen.find(x => passt(bauen(...x))) || stufen[gross ? 3 : 0]))];
     }
     case "epoche":
     case "ueberlagerung": return [`<div class="seite"><div class="k">${esc(s.kicker)}</div><div class="t">${esc(s.titel)}</div>${text(s.text)}${nr(s.nr)}</div>`, `<div class="seite voll" style="background-image:url('${esc(s.bild)}')"><span class="plak">${esc(s.titel)}</span>${nr(s.nr + 1)}</div>`];

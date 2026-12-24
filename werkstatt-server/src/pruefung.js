@@ -1,6 +1,8 @@
 // Prüfseite /pruefung: Welche Kartendienste erreicht der Browser, der die PDF-Dateien baut (Browser Run)?
 // Manche Landesserver weisen Rechenzentren ab. Dann sieht ein Käufer die Karte auf dem Bildschirm, im PDF fehlt sie.
-// Das Ergebnis gilt eine Stunde, damit Aufrufe von außen keine Browserzeit verbrauchen (kostenlos sind 10 Minuten am Tag).
+// Der Browser startet in der Nähe des Aufrufers: Aus Deutschland geöffnet zeigt die Seite, was deutsche Käufer bekommen,
+// aus den USA etwas anderes (24.12.2026: dort fehlen fünf Länder, ein PDF aus Deutschland hatte alle NRW-Karten).
+// Das Ergebnis gilt je Standort eine Stunde, damit Aufrufe von außen keine Browserzeit verbrauchen (kostenlos sind 10 Minuten am Tag).
 import { speicher } from "./speicher.js";
 
 const wms = (basis, ebene, box) => `${basis}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=${ebene}&STYLES=&SRS=EPSG:4326&BBOX=${box}&WIDTH=640&HEIGHT=640&FORMAT=image/jpeg`;
@@ -21,8 +23,8 @@ Promise.all(Object.entries(${JSON.stringify(DIENSTE)}).map(([name, url]) => new 
 }))).then((z) => { document.querySelector("ul").textContent = z.join(""); document.documentElement.dataset.fertig = "ja"; });
 </script>`;
 
-export async function pruefung(env) {
-  const k = "pruefung", alt = await speicher(env).lesen(k);
+export async function pruefung(env, ort = "") {
+  const k = "pruefung:" + ort, alt = await speicher(env).lesen(k);
   if (alt) return JSON.parse(alt);
   if (!env.BROWSER) return { fehler: "Kein Browser" };
   let d;
@@ -34,6 +36,7 @@ export async function pruefung(env) {
   } catch (e) {
     d = { fehler: e.message };
   }
+  if (ort) d.standort = ort;
   d.stand = new Date().toISOString();
   await speicher(env).merken(k, JSON.stringify(d), d.dienste ? 3600 : 300);
   return d;
