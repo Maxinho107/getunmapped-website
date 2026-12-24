@@ -1134,7 +1134,8 @@ function fliegen(von, id) {
 
 // --- Druckfassung: jede Seite im Endformat mit 3 mm Beschnitt ---
 const BESCHNITT = 0.3; // cm je Seite
-function buchFlaechen() {
+function buchDruck() {
+  const f = format(), B = f.b + 2 * BESCHNITT, H = f.h + 2 * BESCHNITT;
   const seiten = [];
   for (const s of alleSeiten()) seiteHtml(s, true).forEach(h => seiten.push(h));
   const vorsatz = `<div class="seite bu-vorsatz"></div>`;
@@ -1142,10 +1143,7 @@ function buchFlaechen() {
   // bei vielen großen Bildern sonst manchmal weg.
   const druckfassung = h => h.replace(/<div class="seite voll" style="background-image:url\('([^']+)'\)">/g, '<div class="seite voll"><img class="vollbild" src="$1" alt="">')
     .replace(/(src="|url\(['"]?)([^"')]+)/g, (m, a, u) => a + druckUrl(u));
-  return [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
-}
-function buchDruck() {
-  const f = format(), B = f.b + 2 * BESCHNITT, H = f.h + 2 * BESCHNITT, flaechen = buchFlaechen();
+  const flaechen = [einbandHtml(false), vorsatz, ...seiten, vorsatz, einbandHtml(true)].map(druckfassung);
   const d = $("druck");
   d.style.setProperty("--pw", f.b + "cm");
   d.innerHTML = flaechen.map((h, i) => `<div class="druck-seite${/class="seite voll/.test(h) || i === 0 || i === flaechen.length - 1 ? " anschnitt" : ""}"><div class="druck-in">${h}</div></div>`).join("");
@@ -1155,8 +1153,7 @@ function buchDruck() {
 // Druckfassung eines Bildes: vorbereitete Orte haben img/druck/, live gesammelte Bilder kommen
 // in großer Fassung direkt vom Archiv (WMS mit 2400 px, Commons 1920 px, Landesarchiv 2400 px)
 let DRUCKMAP = null;
-const druckUrl = u => mitgebracht(druckQuelle(u));
-function druckQuelle(u) {
+function druckUrl(u) {
   if (!DRUCKMAP) {
     DRUCKMAP = new Map();
     for (const k of Object.values(D.karten)) if (k.druck) DRUCKMAP.set(k.bild, k.druck);
@@ -1166,40 +1163,6 @@ function druckQuelle(u) {
   if (DRUCKMAP.has(roh)) return DRUCKMAP.get(roh).replace(/&/g, "&amp;");
   const DRUCK = new Set(D.druck || []);
   return u.replace(/((?:orte\/[\w-]+\/)?img)\/([\w-]+)\.jpg$/, (m, o, n) => DRUCK.has(n) ? `${o}/druck/${n}.jpg` : m);
-}
-
-// Diese Landesserver antworten Besuchern, aber nicht dem Browser im Rechenzentrum, der das PDF baut (gemessen am
-// 24.12.2026, Stand jederzeit unter <Werkstatt-Server>/pruefung). Ihre Karten lädt deshalb der Browser des Käufers und
-// gibt sie dem Server für eine Stunde mit (werkstatt-server/src/mitgebracht.js). Die Druckseite nimmt sie von dort.
-const NUR_BESUCHER = ["www.wms.nrw.de", "geodienste.hamburg.de", "geodienste.bremen.de", "www.geodatenportal.sachsen-anhalt.de", "dienste.gdi-sh.de"];
-const MITGEBRACHT = new Set((location.hash.match(/&bilder=([a-f0-9.]+)$/) || ["", ""])[1].split(".").filter(Boolean));   // nur auf der Druckseite
-function mitgebracht(u) {
-  if (!MITGEBRACHT.size) return u;
-  const h = Recherche.md5(u.replace(/&amp;/g, "&"));
-  return MITGEBRACHT.has(h) ? `${SERVER.replace(/\/$/, "")}/mitgebracht/${BESTELLUNG}/${h}` : u;
-}
-const bilderDa = new Map();   // Bild → wann es beim Server angekommen ist
-function bilderZumMitbringen(art) {
-  const html = art === "poster" ? posterHtml() : buchFlaechen().join("");
-  const urls = [...html.matchAll(/(?:src="|url\(['"]?)(https:[^"')]+)/g)].map(m => m[1].replace(/&amp;/g, "&"));
-  return [...new Set(urls)].filter(u => NUR_BESUCHER.includes(new URL(u).host)).map(u => ({u, h: Recherche.md5(u)}));
-}
-const bildFehlt = b => !(Date.now() - bilderDa.get(b.h) < 45 * 60000);
-// Klappt ein Bild nicht, versucht es der Server selbst, und fehlt es auch dort, greift luecken=1 (siehe pdfHolen)
-async function bilderMitbringen(art, melden) {
-  const offen = bilderZumMitbringen(art).filter(bildFehlt), n = offen.length; let fertig = 0;
-  const laden = async b => {
-    for (let versuch = 0; versuch < 2 && bildFehlt(b); versuch++) {
-      try {
-        const bild = await fetch(b.u, {cache: "no-store", signal: AbortSignal.timeout(40000)});
-        if (!bild.ok || !/^image\//.test(bild.headers.get("Content-Type") || "")) continue;
-        const r = await fetch(`${SERVER.replace(/\/$/, "")}/mitgebracht/${BESTELLUNG}/${b.h}`, {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: await bild.blob(), signal: AbortSignal.timeout(90000)});
-        if (r.ok) bilderDa.set(b.h, Date.now());
-      } catch {}
-    }
-    melden?.(++fertig, n);
-  };
-  await Promise.all([0, 1, 2, 3].map(async () => { while (offen.length) await laden(offen.shift()); }));
 }
 
 // Gemeinsamer Ablauf: Seiten bauen, Seitengröße setzen, alle Bilder laden und dekodieren.
@@ -1256,20 +1219,9 @@ const AM_HANDY = matchMedia("(pointer:coarse)").matches && !matchMedia("(any-poi
 const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const NUR_DIREKT = IPHONE && !/Version\/[\d.]+ (Mobile\/\w+ )?Safari\/[\d.]+$/.test(navigator.userAgent);
 const pdfFertig = {}, pdfLuecken = {};
-const pdfAnfrage = art => ({pdf: {id: BESTELLUNG, art, bilder: bilderZumMitbringen(art).filter(b => !bildFehlt(b)).map(b => b.h), luecken: !!pdfLuecken[art], stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}});
+const pdfAnfrage = art => ({pdf: {id: BESTELLUNG, art, luecken: !!pdfLuecken[art], stand: Object.fromEntries(BUCH_FELDER.map(k => [k, st[k]]))}});
 async function pdfHolen(knopf, art) {
   if (NUR_DIREKT) {
-    // Den neuen Tab erlaubt der Browser nur direkt nach einer Berührung: Müssen erst Karten mit, braucht es ein zweites Tippen.
-    if (!pdfLuecken[art] && bilderZumMitbringen(art).some(bildFehlt)) {
-      const name = knopf.dataset.name ||= knopf.textContent;
-      knopf.disabled = true; knopf.textContent = "Karten werden geladen …";
-      $("be-pdf-meldung").textContent = "Dein Browser holt die Karten für dein PDF. Bitte lass die Seite so lange offen.";
-      await bilderMitbringen(art, (i, n) => { knopf.textContent = `Karte ${i} von ${n} geladen …`; });
-      pdfLuecken[art] = true;
-      knopf.disabled = false; knopf.textContent = name;
-      $("be-pdf-meldung").textContent = "Die Karten sind da. Tippe jetzt noch einmal auf den Knopf, dann wird deine Datei erstellt.";
-      return;
-    }
     pdfLuecken[art] = true;   // hier kann die Seite nicht nachfragen, wenn ein Bild fehlt
     pdfDirekt(art);
     const text = knopf.textContent; knopf.disabled = true; knopf.textContent = "Wird im neuen Tab erstellt …";
@@ -1284,7 +1236,6 @@ async function pdfHolen(knopf, art) {
   const start = Date.now(), uhr = setInterval(() => { knopf.textContent = `Wird erstellt … ${Math.round((Date.now() - start) / 1000)} s`; }, 1000);
   knopf.textContent = "Wird erstellt …"; meldung.textContent = "Das dauert meist unter einer Minute. Bitte lass die Seite so lange offen.";
   try {
-    await bilderMitbringen(art);
     const res = await fetch(SERVER, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(pdfAnfrage(art))});
     if (!res.ok) throw new Error((await res.json().catch(() => ({}))).fehler);
     const inhalt = await res.blob();
@@ -1590,7 +1541,7 @@ async function bestellungVorbereiten() {
   try { localStorage.setItem(KEY, JSON.stringify({...a.stand, poster: a.poster, chat: [], api: []})); } catch {}
   Object.assign(st, a.stand, {poster: a.poster});
   if (DRUCKMODUS) {   // der Server reicht den Stand vom Bildschirm des Käufers hinter dem # durch
-    const s = location.hash.match(/^#stand=([\w-]+)(?:&bilder=[a-f0-9.]+)?$/);
+    const s = location.hash.match(/^#stand=([\w-]+)$/);
     if (s) Object.assign(st, JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0)))), {poster: a.poster});
   }
   if (a.ortsfunde) { try { localStorage.setItem("ortsbuch-funde-" + SLUG, JSON.stringify({stand: RECHERCHE_STAND, daten: a.ortsfunde})); } catch {} }

@@ -4,7 +4,6 @@ import { sonderseiten } from "./sonderseiten.js";
 import { karte } from "./karte.js";
 import { reichskarte } from "./reichskarte.js";
 import { pruefung } from "./pruefung.js";
-import { mitbringen, mitgebracht } from "./mitgebracht.js";
 export { Ablage } from "./ablage.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
 import { pdfErzeugen } from "./pdf.js";
@@ -82,16 +81,11 @@ function verlaufOk(nachrichten) {
   return nachrichten.every((n) => n && (n.role === "user" || n.role === "assistant") && (typeof n.content === "string" || Array.isArray(n.content)));
 }
 
-// Aufrufe von <img> schicken kein Origin, deshalb zählt dort auch der Referer
-function eigeneSeite(request, env, herkunft) {
-  const seite = herkunft || (request.headers.get("Referer") || "").split("/").slice(0, 3).join("/");
-  return (env.ERLAUBTE_SEITEN || "").split(",").some((s) => s.trim() === seite);
-}
-
 // Kartenausschnitt als Bild (<img> schickt kein Origin, deshalb zählt hier auch der Referer)
 async function kartenbild(request, env, herkunft) {
   const bildKopf = { "Access-Control-Allow-Origin": "*" };
-  if (!eigeneSeite(request, env, herkunft)) return fehler(403, "Diese Seite darf die Karten nicht benutzen.", bildKopf);
+  const seite = herkunft || (request.headers.get("Referer") || "").split("/").slice(0, 3).join("/");
+  if (!(env.ERLAUBTE_SEITEN || "").split(",").some((s) => s.trim() === seite)) return fehler(403, "Diese Seite darf die Karten nicht benutzen.", bildKopf);
   const ip = request.headers.get("CF-Connecting-IP") || "unbekannt";
   if (env.KARTEN && !(await env.KARTEN.limit({ key: "b:" + ip })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", bildKopf);
   const url = new URL(request.url), r = await (url.pathname.startsWith("/karte/reich/") ? reichskarte : karte)(url, env);
@@ -109,22 +103,8 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
     if (request.method === "GET" && new URL(request.url).pathname === "/pruefung") return new Response(JSON.stringify(await pruefung(env), null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     if (request.method === "GET" && new URL(request.url).pathname.startsWith("/karte/")) return kartenbild(request, env, herkunft);
-    const pfad = new URL(request.url).pathname;
-    if (request.method === "GET" && pfad.startsWith("/mitgebracht/")) {
-      if (!eigeneSeite(request, env, herkunft)) return fehler(403, "Diese Seite darf die Karten nicht benutzen.", kopf);
-      const r = await mitgebracht(pfad, env);
-      return r.bild ? new Response(r.bild, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": r.typ, "Cache-Control": "no-store" } }) : fehler(r.status, r.text, kopf);
-    }
     if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
-
-    // Karten, die der Käufer für seine PDF-Datei mitbringt
-    if (pfad.startsWith("/mitgebracht/")) {
-      const ipM = request.headers.get("CF-Connecting-IP") || "unbekannt";
-      if (env.KARTEN && !(await env.KARTEN.limit({ key: "m:" + ipM })).success) return fehler(429, "Zu viele Anfragen. Bitte kurz warten.", kopf);
-      const r = await mitbringen(pfad, request, env);
-      return r.status === 200 ? new Response(r.text, { headers: { ...kopf, "Content-Type": "application/json" } }) : fehler(r.status, r.text, kopf);
-    }
 
     const roh = await request.text();
     if (roh.length > MAX_KASSE_BYTES) return fehler(413, "Die Anfrage ist zu groß.", kopf);

@@ -32,10 +32,8 @@ export async function pdfErzeugen(anfrage, env) {
   const text = JSON.stringify(stand);
   if (text.length > MAX_STAND_BYTES) return nein(413, "Das Buch ist zu groß.");
 
-  // Karten, die der Browser des Käufers mitgebracht hat (mitgebracht.js)
-  const bilder = (Array.isArray(anfrage.bilder) ? anfrage.bilder : []).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 60);
   const seite = env.SEITE || "https://getunmapped.de";
-  const url = `${seite}/ortsbuch/werkstatt/?ort=${encodeURIComponent(b.slug)}&bestellung=${id}&druck=${art}${anfrage.luecken ? "&luecken=1" : ""}#stand=${base64url(text)}${bilder.length ? "&bilder=" + bilder.join(".") : ""}`;
+  const url = `${seite}/ortsbuch/werkstatt/?ort=${encodeURIComponent(b.slug)}&bestellung=${id}&druck=${art}${anfrage.luecken ? "&luecken=1" : ""}#stand=${base64url(text)}`;
   let r;
   try {
     r = await env.BROWSER.quickAction("pdf", {
