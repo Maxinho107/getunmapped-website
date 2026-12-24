@@ -174,11 +174,24 @@ const Recherche = (() => {
       BBOX: bbox(ort.lon, ort.lat, breiteVon(e, ort)), WIDTH: px, HEIGHT: px, FORMAT: format || e.format, ...(e.extra || {})});
     return e.basis + "?" + p;
   }
+  // Fällt ein Kartendienst ganz aus, läuft jede Abfrage ins Leere. Nach drei Fehlern ohne ein einziges Bild lassen wir ihn für diesen Ort aus.
+  const stoerung = new Map(), AUSFALL = 3, WARTEN = 40000;
+  const ausgefallen = host => stoerung.get(host) >= AUSFALL;
   // Anteil der Pixel mit Inhalt (außerhalb eines Kartenblatts liefert der Dienst Weiß oder nichts)
   function abdeckung(url, zweiter) {
-    return new Promise(fertig => {
+    const host = new URL(url, location.href).host;
+    if (ausgefallen(host)) return Promise.resolve(0);
+    return new Promise(antwort => {
+      const fertig = x => { clearTimeout(uhr); antwort(x); };
+      const fehler = () => {
+        clearTimeout(uhr); img.onload = img.onerror = null;
+        if (stoerung.get(host) !== -1) stoerung.set(host, (stoerung.get(host) || 0) + 1);
+        zweiter || ausgefallen(host) ? antwort(0) : setTimeout(() => abdeckung(url, true).then(antwort), 2500); // kurze Störung: einmal nachfragen
+      };
+      const uhr = setTimeout(() => { fehler(); img.src = ""; }, WARTEN);
       const img = new Image(); img.crossOrigin = "anonymous";
       img.onload = () => {
+        stoerung.set(host, -1); // antwortet
         try {
           const c = document.createElement("canvas"); c.width = 48; c.height = 48;
           const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, 48, 48); x.drawImage(img, 0, 0, 48, 48);
@@ -187,7 +200,7 @@ const Recherche = (() => {
           fertig(n / (48 * 48));
         } catch { fertig(0); }
       };
-      img.onerror = () => zweiter ? fertig(0) : setTimeout(() => abdeckung(url, true).then(fertig), 2500); // kurze Störung: einmal nachfragen
+      img.onerror = fehler;
       img.src = url;
     });
   }
@@ -495,7 +508,14 @@ const Recherche = (() => {
     if (ort.land === "ni") Object.assign(out, await luftbildNiedersachsen(ort));
     Object.assign(out, await reichskarte(ort).catch(e => { console.warn("Reichskarte", e); return {}; }));
     Object.assign(out, await kartenforum(ort).catch(e => { console.warn("Kartenforum", e); return {}; }));
-    // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
+    return nachAlter(out);
+  }
+
+  // Die Karte von heute gibt es für jeden Ort. Fehlt sie, oder ist ein Kartendienst ausgefallen, ist der Ort noch nicht vollständig
+  const kartenFehlen = K => !K.heute || [...stoerung.values()].some(n => n >= AUSFALL);
+
+  // Von alt nach neu; was keine Jahreszahl hat ("aktuell"), kommt zuletzt, die Karte von heute ganz am Ende
+  function nachAlter(out) {
     const alter = k => k === "heute" ? 9999 : +(out[k].zeit.match(/\d{4}/) || [9998])[0];
     return Object.fromEntries(Object.keys(out).sort((x, y) => alter(x) - alter(y)).map(k => [k, out[k]]));
   }
@@ -744,23 +764,56 @@ const Recherche = (() => {
     }
   }
 
+  const KULADIG = "Geschichten aus KuLaDig", KARTENDIENST = "Karten und Luftbilder"; // Texte für den Hinweis in der Werkstatt
   function ortAus([slug, name, lat, lon, km2, teile, q, land]) {
     const r = Math.sqrt((km2 || 30) / Math.PI);
     return {slug, name, lat, lon, q, land, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
       fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
   }
 
-  // Geschichten aus KuLaDig für einen schon gesammelten Ort, null = Archiv ist noch nicht (ganz) erreichbar
-  async function kuladigNachholen(eintrag, server) {
-    SERVER = server;
-    const funde = await kuladig(ortAus(eintrag));
-    if (funde.fehlt) return null;
-    await umschreiben(funde, () => {});
-    return funde.filter(f => f.eigenerText).map(f => { f.id = fundId(f); delete f.kuladig; return f; });
+  // Aus den Karten eines Ortes werden Funde für die Fundkiste
+  function kartenFunde(K, ort) {
+    const funde = [], name = ort.name;
+    for (const k of Object.keys(K)) {
+      if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
+      const e = k.startsWith("hist_dop") ? "hist_dop" : k;
+      funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : /^(dop$|luftbild)/.test(e) ? "Luftbild" : "Karte",
+        titel: K[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : K[k].zeit,
+        text: K[k].text || `${K[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: /^(slub|reich)/.test(k) ? K[k].credit : K[k].credit.split(",")[0], lizenz: K[k].lizenz,
+        link: K[k].link || K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
+    }
+    if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
+      text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
+    return funde;
+  }
+
+  // Was beim Sammeln fehlte (daten.fehlt), noch einmal holen. Ergänzt nur, vorhandene Funde und Karten bleiben. true = es kam etwas dazu oder ist erledigt
+  async function nachholen(eintrag, daten, server) {
+    SERVER = server; stoerung.clear();
+    const ort = ortAus(eintrag), neu = [], rest = [];
+    for (const was of daten.fehlt || []) {
+      if (was === KULADIG) {
+        const g = await kuladig(ort);
+        if (g.fehlt) { rest.push(was); continue; }
+        await umschreiben(g, () => {});
+        neu.push(...g.filter(f => f.eigenerText).map(f => { delete f.kuladig; return f; }));
+      } else {
+        const K = await karten(ort), dazu = Object.fromEntries(Object.entries(K).filter(([k]) => !daten.karten[k]));
+        if (kartenFehlen(K)) rest.push(was);
+        neu.push(...kartenFunde(dazu, ort));
+        daten.karten = nachAlter({...dazu, ...daten.karten});
+        daten.titelkarte ||= Object.keys(daten.karten)[0] || null;
+      }
+    }
+    const da = new Set(daten.funde.map(f => f.id)), dazu = neu.map(f => ({...f, id: fundId(f)})).filter(f => !da.has(f.id));
+    daten.funde.push(...dazu);
+    const erledigt = rest.length < daten.fehlt.length;
+    if (rest.length) daten.fehlt = rest; else delete daten.fehlt;
+    return erledigt || dazu.length > 0;
   }
 
   async function sammeln(eintrag, server, melden = () => {}) {
-    SERVER = server;
+    SERVER = server; stoerung.clear();
     const ort = ortAus(eintrag), {slug, name} = ort;
     const funde = [];
     // Die Schritte laufen in mehreren Reihen gleichzeitig, das spart beim ersten Sammeln viel Wartezeit. Alles, was Wikidata
@@ -789,16 +842,7 @@ const Recherche = (() => {
     melden("Alte Karten und Luftbilder prüfen");
     const K = await karten(ort);
     melden("Alte Karten und Luftbilder prüfen", true);
-    for (const k of Object.keys(K)) {
-      if (k.startsWith("hist_dop") && funde.some(f => f.ebene === "hist_dop")) continue;
-      const e = k.startsWith("hist_dop") ? "hist_dop" : k;
-      funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: e === "hist_dop" ? "Luftbild-Reihe" : /^(dop$|luftbild)/.test(e) ? "Luftbild" : "Karte",
-        titel: K[k].titel, jahr: e === "hist_dop" ? "1951–2024, Jahre je Ort lückenhaft" : K[k].zeit,
-        text: K[k].text || `${K[k].titel} für ${name}, frei wählbarer Ausschnitt.`, quelle: /^(slub|reich)/.test(k) ? K[k].credit : K[k].credit.split(",")[0], lizenz: K[k].lizenz,
-        link: K[k].link || K[k].bild.split("?")[0], ebene: e, bild: K[k].bild});
-    }
-    if (K.uraufnahme && ort.land === "nw") funde.push({typ: "karte", thema: "Karten durch die Zeit", etikett: "Karte", titel: "Straßen und Gebäude heute (ALKIS)", jahr: "aktuell",
-      text: `Straßen und Gebäude heute (ALKIS) für ${name}, frei wählbarer Ausschnitt.`, quelle: "Geobasis NRW", lizenz: "dl-de/zero-2-0", link: "https://www.wms.nrw.de/", ebene: "alkis", bild: K.uraufnahme.bild});
+    funde.push(...kartenFunde(K, ort));
     const [zahlen, bauwerke, strassen] = await nachWikidata, kulturlandschaft = await nachKuladig;
     const [archivbilder, fotografien] = await nachArchiven, [wikitexte, farbig, stiche, denkmale] = await nachListen;
     funde.push(...zahlen, ...bauwerke, ...kulturlandschaft, ...archivbilder, ...fotografien, ...farbig, ...stiche, ...denkmale, ...strassen, ...wikitexte);
@@ -820,9 +864,10 @@ const Recherche = (() => {
     }
     const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
     geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
+    const fehlt = [...(kulturlandschaft.fehlt ? [KULADIG] : []), ...(kartenFehlen(K) ? [KARTENDIENST] : [])];
     return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: ((k = Object.values(K).map(k => k.zeit).filter(z => /\d{4}/.test(z)).sort((a, b) => a.match(/\d{4}/)[0] - b.match(/\d{4}/)[0])[0]) => k ? `${(k.match(/^(vor|um) /) || [""])[0]}${k.match(/\d{4}/)[0]} – heute` : "Damals und heute")(),
-      titelkarte: Object.keys(K).find(k => !/^(slub|reich|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K).find(k => k.startsWith("reich")) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], ...(kulturlandschaft.fehlt && {fehlt: ["KuLaDig"]}), erstellt: new Date().toISOString().slice(0, 10)};
+      titelkarte: Object.keys(K).find(k => !/^(slub|reich|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K).find(k => k.startsWith("reich")) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], ...(fehlt.length && {fehlt}), erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, kuladigNachholen, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, reichskarte, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
+  return {sammeln, nachholen, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, reichskarte, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
 })();
