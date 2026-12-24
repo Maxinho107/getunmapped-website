@@ -624,12 +624,18 @@ const Recherche = (() => {
     const mitte = [0, 1].map(i => (Math.min(...ring.map(p => p[i])) + Math.max(...ring.map(p => p[i]))) / 2);
     const mLon = 111320 * Math.cos(ort.lat * Math.PI / 180), mLat = 110540;
     const weg = [(mitte[0] - ort.lon) * mLon, (mitte[1] - ort.lat) * mLat], lang = Math.hypot(...weg) || 1;
-    // Erst möglichst mittig, auch wenn der Ausschnitt dafür kleiner wird; nur sonst darf der Ort an den Rand rücken
-    for (const [klein, wege] of [[wunschM * 0.45, [0, 0.1, 0.2]], [600, [0, 0.1, 0.2, 0.3, 0.4]]]) for (let b = wunschM; b >= Math.max(600, klein); b *= 0.88) for (const v of wege) {
-      const s = Math.min(v * b, lang) / lang, lon = ort.lon + weg[0] * s / mLon, lat = ort.lat + weg[1] * s / mLat;
-      const passt = [-0.5, 0, 0.5].every(i => [-0.5, 0, 0.5].every(j => imVieleck(lon + i * b / mLon, lat + j * b / mLat, ring)));
-      if (passt) return {lon, lat, breiteM: Math.round(b)};
-    }
+    const passt = (lon, lat, b) => [-0.5, 0, 0.5].every(i => [-0.5, 0, 0.5].every(j => imVieleck(lon + i * b / mLon, lat + j * b / mLat, ring)));
+    const schraeg = [0, 0.1, 0.2, 0.3, 0.4].map(v => b => { const s = Math.min(v * b, lang) / lang; return [weg[0] * s, weg[1] * s]; });
+    // Liegt der Ort am Blattrand oder in der Blattecke, nur so weit wie nötig in jede Richtung aufs Blatt rücken
+    const kante = [0, 0.1, 0.2, 0.3, 0.4, 0.5], einzeln = kante.flatMap(x => kante.map(y => [x, y])).sort((p, q) => Math.max(...p) - Math.max(...q) || p[0] + p[1] - q[0] - q[1])
+      .map(([x, y]) => b => [Math.sign(weg[0]) * x * b, Math.sign(weg[1]) * y * b]);
+    // Erst möglichst mittig, auch wenn der Ausschnitt dafür kleiner wird. Sonst darf der Ort an den Rand rücken: Ein großer
+    // Ausschnitt mit dem Ort am Rand zeigt mehr als ein winziger. Erst danach (kleine Stadtpläne) wird es enger.
+    for (const [klein, wege] of [[wunschM * 0.45, schraeg.slice(0, 3)], [wunschM * 0.6, einzeln], [600, schraeg]])
+      for (let b = wunschM; b >= Math.max(600, klein); b *= 0.88) for (const w of wege) {
+        const [x, y] = w(b), lon = ort.lon + x / mLon, lat = ort.lat + y / mLat;
+        if (passt(lon, lat, b)) return {lon, lat, breiteM: Math.round(b)};
+      }
     return null;
   }
   function slubAngaben(s) {
