@@ -3,6 +3,7 @@ import { holen, umschreiben } from "./recherche.js";
 import { sonderseiten } from "./sonderseiten.js";
 import { karte } from "./karte.js";
 import { reichskarte } from "./reichskarte.js";
+import { pruefung } from "./pruefung.js";
 export { Ablage } from "./ablage.js";
 import { kasseStarten, abholen, webhook } from "./kasse.js";
 import { pdfErzeugen } from "./pdf.js";
@@ -100,6 +101,7 @@ export default {
     const herkunft = request.headers.get("Origin") || "";
     const kopf = kopfzeilen(env, herkunft);
     if (request.method === "OPTIONS") return new Response(null, { headers: kopf });
+    if (request.method === "GET" && new URL(request.url).pathname === "/pruefung") return new Response(JSON.stringify(await pruefung(env), null, 1), { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     if (request.method === "GET" && new URL(request.url).pathname.startsWith("/karte/")) return kartenbild(request, env, herkunft);
     if (request.method !== "POST") return fehler(405, "Nur POST", kopf);
     if (!kopf["Access-Control-Allow-Origin"] || kopf["Access-Control-Allow-Origin"] !== herkunft) return fehler(403, "Diese Seite darf den Assistenten nicht benutzen.", kopf);
