@@ -1306,7 +1306,7 @@ function zeigeBestellen() {
 <tr><th>Widmung</th><td><i>${esc(st.widmung)}</i></td></tr></table>
 <h2>Kapitel</h2><ol class="be-kap">${kap}</ol>` : `<p class="leer">Dein Buch ist noch leer. Geh zurück zum Gestalten und leg Funde hinein.</p>`;
   const offen = seiten.filter(x => x.funde && x.funde.some(offenerText));
-  $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : "";
+  $("be-offen").innerHTML = offen.length ? `<div class="be-warn"><b>Noch zu tun:</b> ${offen.length} ${offen.length === 1 ? "Seite braucht" : "Seiten brauchen"} noch einen eigenen Text (KuLaDig-Texte dürfen nicht wörtlich ins Buch). <button class="leise" data-sprung="${esc(offen[0].key)}" data-bearbeiten="1">Erste Seite öffnen</button></div>` : D.fehlt && !BEZAHLT ? `<div class="be-warn">${FEHLT_TEXT} Nach dem Kauf bleibt dein Buch, wie es jetzt ist.</div>` : "";
   const summe = PREIS.buch + (st.poster ? PREIS.poster : 0);
   if (BEZAHLT) {
     $("pakete").innerHTML = `<div class="paket an"><h3>Bezahlt: Dein Ortsbuch als PDF</h3><ul><li>Druckfertiges PDF in deinem Format, mit 3 mm Beschnitt</li><li>Alle Seiten aus deiner Auswahl, Bilder in Druckqualität</li><li>Quellenliste mit Urheber und Lizenz zu jedem Bild und Text</li>${st.poster ? "<li>Poster-PDF der Karte (A2)</li>" : ""}</ul></div>`;
@@ -1503,6 +1503,16 @@ async function liveSammeln() {
   document.body.classList.remove("suchmodus"); $("v-sammeln").hidden = true;
   return daten;
 }
+const FEHLT_TEXT = "Das Archiv KuLaDig ist gerade nicht erreichbar, deshalb fehlen noch Geschichten. Wir ergänzen sie, wenn du diesen Ort später wieder öffnest.";
+// Beim Sammeln war KuLaDig nicht erreichbar: im Hintergrund noch einmal fragen, alles andere bleibt, wie es ist
+async function nachholen() {
+  const neu = await Recherche.kuladigNachholen((await orteLaden()).find(o => o[0] === SLUG), SERVER);
+  if (!neu) return;
+  const da = new Set(D.funde.map(f => f.id));
+  D.funde.push(...neu.filter(f => !da.has(f.id))); delete D.fehlt;
+  try { localStorage.setItem("ortsbuch-funde-" + SLUG, JSON.stringify({stand: RECHERCHE_STAND, daten: D})); } catch {}
+  alles();
+}
 const datenHolen = () => VORBEREITET[SLUG] ? fetch(VORBEREITET[SLUG]).then(r => r.json()) : liveSammeln();
 
 // --- Kasse: Zahlung bei Stripe, danach kommt der Käufer mit ?bestellung=<id> zurück ---
@@ -1551,10 +1561,12 @@ else (BESTELLUNG ? bestellungVorbereiten() : Promise.resolve()).then(datenHolen)
   const ids = new Set(D.funde.map(f => f.id));
   st.buch = st.buch.filter(x => ids.has(x)); st.spaeter = st.spaeter.filter(x => ids.has(x));
   for (const t of THEMEN) if (!st.reihe.includes(t)) st.reihe.push(t);
-  $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.`;
+  const heldText = () => { $("held-text").textContent = `${D.funde.length} Funde aus offenen Archiven. Such dir aus, was in dein Buch soll.${D.fehlt ? " " + FEHLT_TEXT : ""}`; };
+  heldText();
   const start = s => { if (s && s.st) { Object.assign(st, s.st); filter = s.filter || filter; ansicht = s.ansicht || ansicht; } formatSetzen(); alles(); document.fonts?.ready.then(() => { messCache.clear(); alles(); }); };
   window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
   if (DRUCKMODUS && BEZAHLT) return druckFuerServer();
+  if (D.fehlt && !BESTELLUNG) nachholen().then(heldText).catch(e => console.warn("Nachholen", e));
 }).catch(e => {
   if (e?.message === "unbekannt") { location.search = ""; return; }
   if (e?.message === "bestellung_unbekannt" || e?.message === "bestellung_offen") {

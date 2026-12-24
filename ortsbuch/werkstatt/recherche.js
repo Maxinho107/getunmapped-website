@@ -289,10 +289,11 @@ const Recherche = (() => {
     return funde;
   }
 
+  // fehlt: Ist KuLaDig abgeschaltet (zum Beispiel vom LVR über die Feiertage), merkt sich der Ort das und holt die Geschichten später nach
   async function kuladig(ort) {
-    const funde = new Map();
+    const funde = new Map(); let fehler = 0;
     await Promise.all([ort.name, ...ort.teile.slice(0, 15)].map(async name => {
-      const d = await holen("https://www.kuladig.de/api/public/Objekt?Suchtext=" + encodeURIComponent(name)).catch(() => ({}));
+      const d = await holen("https://www.kuladig.de/api/public/Objekt?Suchtext=" + encodeURIComponent(name), "json", 2).catch(() => { fehler++; return {}; });
       for (const e of d.Ergebnis || []) {
         const k = e.Punktkoordinate?.coordinates;
         if (!k || abstandKm(ort.lat, ort.lon, k[1], k[0]) > ort.fotoRadius || funde.has(e.Id)) continue;
@@ -301,7 +302,7 @@ const Recherche = (() => {
           link: "https://www.kuladig.de/Objektansicht/" + e.Id, kuladig: e.Id});
       }
     }));
-    return [...funde.values()];
+    return Object.assign([...funde.values()], {fehlt: fehler > 0});
   }
 
   const DDB = "https://api.deutsche-digitale-bibliothek.de";
@@ -743,12 +744,24 @@ const Recherche = (() => {
     }
   }
 
+  function ortAus([slug, name, lat, lon, km2, teile, q, land]) {
+    const r = Math.sqrt((km2 || 30) / Math.PI);
+    return {slug, name, lat, lon, q, land, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
+      fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
+  }
+
+  // Geschichten aus KuLaDig für einen schon gesammelten Ort, null = Archiv ist noch nicht (ganz) erreichbar
+  async function kuladigNachholen(eintrag, server) {
+    SERVER = server;
+    const funde = await kuladig(ortAus(eintrag));
+    if (funde.fehlt) return null;
+    await umschreiben(funde, () => {});
+    return funde.filter(f => f.eigenerText).map(f => { f.id = fundId(f); delete f.kuladig; return f; });
+  }
+
   async function sammeln(eintrag, server, melden = () => {}) {
     SERVER = server;
-    const [slug, name, lat, lon, km2, teile, q, land] = eintrag;
-    const r = Math.sqrt((km2 || 30) / Math.PI);
-    const ort = {slug, name, lat, lon, q, land, teile: teile || [], radius: Math.min(12, Math.max(3, r)).toFixed(1),
-      fotoRadius: Math.min(10, Math.max(2.5, r * 0.8)), breiteM: Math.round(Math.min(12000, Math.max(4400, r * 1000)))};
+    const ort = ortAus(eintrag), {slug, name} = ort;
     const funde = [];
     // Die Schritte laufen in mehreren Reihen gleichzeitig, das spart beim ersten Sammeln viel Wartezeit. Alles, was Wikidata
     // fragt, bleibt in einer Reihe: Der Dienst lässt nur wenige Abfragen auf einmal zu. Die Reihenfolge der Quellen bleibt fest.
@@ -808,8 +821,8 @@ const Recherche = (() => {
     const geschichten = fertig.filter(f => !(f.kuladig || f.wiki) || f.eigenerText);
     geschichten.forEach(f => { delete f.kuladig; delete f.wiki; });
     return {ort: name, slug, live: true, breiteM: ort.breiteM, zeitraum: ((k = Object.values(K).map(k => k.zeit).filter(z => /\d{4}/.test(z)).sort((a, b) => a.match(/\d{4}/)[0] - b.match(/\d{4}/)[0])[0]) => k ? `${(k.match(/^(vor|um) /) || [""])[0]}${k.match(/\d{4}/)[0]} – heute` : "Damals und heute")(),
-      titelkarte: Object.keys(K).find(k => !/^(slub|reich|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K).find(k => k.startsWith("reich")) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], erstellt: new Date().toISOString().slice(0, 10)};
+      titelkarte: Object.keys(K).find(k => !/^(slub|reich|luftbild|hist_dop|dop$|heute$)/.test(k)) || Object.keys(K).find(k => k.startsWith("reich")) || Object.keys(K)[0] || null, karten: K, funde: geschichten, druck: [], ...(kulturlandschaft.fehlt && {fehlt: ["KuLaDig"]}), erstellt: new Date().toISOString().slice(0, 10)};
   }
 
-  return {sammeln, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, reichskarte, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
+  return {sammeln, kuladigNachholen, md5, abstandKm, karten, server: s => { SERVER = s; }, quellen: {fotothek, kartenforum, reichskarte, farbansichten, wening, denkmaeler, strassennamen, wikipedia}};
 })();
