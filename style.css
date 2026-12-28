@@ -76,7 +76,7 @@ h1 { font-size: clamp(40px, 6vw, 64px); line-height: 1.08; font-weight: 600; mar
 
 .phone {
   justify-self: center; width: min(300px, 100%); padding: 10px;
-  border-radius: 40px; background: #0E181A; box-shadow: 0 0 0 1.5px var(--line), 0 30px 60px rgba(0,0,0,.35);
+  border-radius: 40px; background: #2B2A33; box-shadow: 0 0 0 1.5px var(--line), 0 30px 60px rgba(0,0,0,.35);
 }
 .phone-map { width: 100%; height: auto; border-radius: 30px; }
 .phone-map .rv { opacity: 0; animation: reveal .6s ease-out forwards; }
@@ -214,3 +214,7 @@ body.confirm-page main { flex: 1; display: flex; align-items: center; }
   .zahlen-leiste li:nth-child(-n+2) { border-bottom: 2px solid var(--ink); }
 
 }
+
+.ob-bild { display: block; justify-self: center; width: min(420px, 100%); text-decoration: none; }
+.ob-bild img { width: 100%; height: auto; border: 2px solid var(--ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--ink); background: #fbf6ea; }
+.ob-bild .caption { margin-top: 14px; }
