@@ -14,8 +14,8 @@
     W = b.width; H = b.height; cv.width = W * dpr; cv.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = "source-over";
-    ctx.fillStyle = "rgba(33,58,64,.96)"; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(91,166,185,.3)"; ctx.lineWidth = 1;
+    ctx.fillStyle = "rgba(43,42,51,.94)"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(243,235,221,.22)"; ctx.lineWidth = 1;
     var r = Math.max(16, W / 22), dx = r * Math.sqrt(3), dy = r * 1.5;
     for (var row = -1, y = 0; y < H + r; row++, y = row * dy)
       for (var x = (row % 2 ? dx / 2 : 0); x < W + dx; x += dx) {
