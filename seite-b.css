@@ -1,3 +1,6 @@
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-Medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Public Sans"; src: url("fonts/PublicSans-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
 /* Gemeinsames Layout „Pergament-Atlas“ (Variante B, 28.12.2026): Kopfzeile, Menü und Fußzeile auf allen Seiten */
 :root { --b-perg: #F3EBDD; --b-perg2: #E6D9BF; --b-ink: #2B2A33; --b-indigo: #3B4A8C; --b-gold: #DCAB38; }
 
@@ -5,7 +8,7 @@ header.top { position: sticky; top: 0; z-index: 30; background: var(--b-perg); b
 header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: nowrap; max-width: 1080px; margin: 0 auto; padding: 0 24px; min-height: 0; }
 header.top img { height: 48px; width: auto; filter: invert(1) hue-rotate(180deg); }
 header.top .hauptnav { display: flex; align-items: center; gap: 26px; width: auto; }
-header.top .hauptnav a { color: var(--b-ink); text-decoration: none; text-transform: uppercase; letter-spacing: .08em; font-weight: 800; font-size: 13px; padding: 6px 0 4px; border-bottom: 3px solid transparent; }
+header.top .hauptnav a { color: var(--b-ink); text-decoration: none; text-transform: uppercase; letter-spacing: .08em; font: 600 13px/1.4 "Public Sans", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 6px 0 4px; border-bottom: 3px solid transparent; }
 header.top .hauptnav > a:hover, header.top .hauptnav a[aria-current="page"] { color: var(--b-ink); border-bottom-color: var(--b-indigo); }
 header.top .hauptnav .social { display: flex; gap: 12px; margin-left: 4px; padding-left: 20px; border-left: 2px solid var(--b-ink); }
 header.top .hauptnav .social a { display: flex; padding: 0; border: 0; color: var(--b-ink); opacity: .7; }
@@ -23,6 +26,7 @@ header.top .menu-knopf { display: none; }
 }
 
 /* Fußzeile */
+footer, footer a, footer span { font: 400 15px/1.6 "Public Sans", system-ui, sans-serif; }
 footer { background: var(--b-perg2); color: var(--b-ink); border-top: 2px solid var(--b-ink); }
 footer a, footer span { color: var(--b-ink); }
 footer a:hover { color: var(--b-indigo); }
@@ -33,3 +37,19 @@ body.hell a { color: var(--b-indigo); }
 body.hell h1, body.hell h2 { font-weight: 800; }
 body.hell .btn { background: var(--b-indigo); color: #fff; }
 body.hell .btn.ghost { background: transparent; color: var(--b-ink); box-shadow: inset 0 0 0 2px var(--b-ink); }
+
+body.hell { --night: #F3EBDD; }
+/* Dunkle Abschnitte der Startseite im Pergament-Look, abwechselnd getönt */
+.perg.perg-2 { background: var(--b-perg2); --night-2: #F3EBDD; border-top: 2px solid var(--b-ink); border-bottom: 2px solid var(--b-ink); }
+.perg.waitlist { border-top: 0; }
+.perg .step, body.hell .zr-karte, body.hell .zr-info div { background: #fbf6ea; border: 2px solid var(--b-ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--b-ink); }
+.perg .step .num, body.hell .zr-zeit, body.hell .zr-kicker { color: var(--b-indigo); font-weight: 800; }
+.perg .step p { color: var(--muted); }
+.perg .facts li::before { background: var(--b-indigo); }
+.perg .claim { color: var(--b-ink); }
+.perg .soon, .perg .caption { color: #4d4a58; }
+/* Texte auf Kartenbildern bleiben hell */
+body.hell .zr-jahr, body.hell .zr-jahr small, body.hell .zr-quelle { color: #F5F0E5; }
+body.hell .zr-karte .zr-merke { color: var(--b-ink); border-left-color: var(--b-gold); }
+body.hell .zr-schritt:not(.aktiv) .zr-karte { box-shadow: 4px 4px 0 var(--b-ink); }
+body.hell .zr-buehne { border-bottom-color: var(--b-ink); }
